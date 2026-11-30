@@ -1755,6 +1755,23 @@ function drawPrintDocument(c=comp()){
  }
  return pages.join('');
 }
+function bowlingPdfBytes(images,w,h){
+ const enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
+ const add=v=>{let b=typeof v==='string'?enc.encode(v):v;parts.push(b);length+=b.length};
+ const obj=(n,body)=>{offsets[n]=length;add(n+' 0 obj\n');for(const v of body)add(v);add('\nendobj\n')};
+ add('%PDF-1.4\n');obj(1,['<< /Type /Catalog /Pages 2 0 R >>']);obj(2,['<< /Type /Pages /Count '+images.length+' /Kids ['+images.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>']);
+ images.forEach((im,i)=>{let n=3+i*3,scale=Math.min((w-28)/im.width,(h-28)/im.height),iw=im.width*scale,ih=im.height*scale,cmd='q '+iw+' 0 0 '+ih+' '+((w-iw)/2)+' '+(h-14-ih)+' cm /Im0 Do Q';obj(n,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /Im0 '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>']);obj(n+1,['<< /Type /XObject /Subtype /Image /Width '+im.width+' /Height '+im.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.bytes.length+' >>\nstream\n',im.bytes,'\nendstream']);obj(n+2,['<< /Length '+enc.encode(cmd).length+' >>\nstream\n'+cmd+'\nendstream'])});
+ let x=length;add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');for(let i=1;i<offsets.length;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF\n');return new Blob(parts,{type:'application/pdf'});
+}
+async function bowlingPdfExport(nodes,name,w=595.28,h=841.89,extraCss=''){
+ if(!nodes.length)return appAlert('No pages to export.');
+ const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:2147483647;background:white;color:#123;padding:24px;overflow:auto;font:16px Arial';panel.innerHTML='<h2>Preparing PDF</h2><p>Generating your document…</p><button type="button">Cancel / Back</button>';document.body.appendChild(panel);panel.querySelector('button').onclick=()=>panel.remove();
+ const stage=document.createElement('div');stage.style.cssText='position:fixed;left:-12000px;top:0;background:white;color:#111;width:'+Math.round(w*96/72)+'px;font-family:Arial,sans-serif';document.body.appendChild(stage);let url;
+ try{if(typeof html2canvas!=='function')throw Error('PDF rendering library did not load. Check your connection and reload.');let images=[];for(const node of nodes){if(!panel.isConnected)return;stage.innerHTML='';const style=document.createElement('style');style.textContent=extraCss.replace(/@page\s*\{[^}]*\}/g,'').replace(/html,body\s*\{[^}]*\}/g,'');stage.appendChild(style);const clone=node.cloneNode(true);clone.style.setProperty('transform','none','important');clone.style.setProperty('margin','0','important');clone.style.setProperty('box-shadow','none','important');stage.appendChild(clone);const canvas=await html2canvas(clone,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:Math.max(1200,stage.offsetWidth)});const raw=atob(canvas.toDataURL('image/jpeg',.94).split(',')[1]);images.push({width:canvas.width,height:canvas.height,bytes:Uint8Array.from(raw,c=>c.charCodeAt(0))});canvas.width=canvas.height=1;}
+ if(!panel.isConnected)return;const blob=bowlingPdfBytes(images,w,h),file=new File([blob],name+'.pdf',{type:'application/pdf'});url=URL.createObjectURL(blob);panel.innerHTML='<h2>PDF ready</h2><p>'+images.length+' page(s). Share to Files, WhatsApp or email, or open the PDF to print.</p><button type="button" data-share>Share PDF</button> <a data-open target="_blank" rel="noopener">Open PDF</a> <a data-save>Download PDF</a> <button type="button" data-back>Back</button>';panel.querySelectorAll('button,a').forEach(b=>b.style.cssText='display:inline-block;padding:12px;margin:5px;border:1px solid #345;border-radius:6px;background:white;color:#123');let open=panel.querySelector('[data-open]'),save=panel.querySelector('[data-save]');open.href=url;save.href=url;save.download=file.name;panel.querySelector('[data-back]').onclick=()=>{panel.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};panel.querySelector('[data-share]').onclick=async()=>{try{if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})))await navigator.share({files:[file],title:name});else appAlert('File sharing is unavailable. Use Open PDF or Download PDF.')}catch(e){if(e.name!=='AbortError')appAlert('Sharing failed. Use Open PDF or Download PDF.')}};
+ }catch(e){panel.querySelector('p').textContent='PDF generation failed: '+e.message;}finally{stage.remove()}
+}
+
 function printFromUserTap(){
  try{window.focus();window.print()}catch(e){appAlert('Printing is unavailable in this browser. Open the website directly in Safari and use its Share menu > Print.')}
 }
@@ -1792,11 +1809,9 @@ function printCurrentDraw(){
   }`;
   document.head.appendChild(style);
  }
- document.body.classList.add('printing-draw-document');
- let removed=false;
- const cleanup=()=>{if(removed)return;removed=true;document.body.classList.remove('printing-draw-document');host.remove();window.removeEventListener('afterprint',cleanup)};
- window.addEventListener('afterprint',cleanup,{once:true});
- printFromUserTap();
+ const css=document.getElementById('drawDocumentPrintStyles').textContent.split('@media print{')[1].replace(/}\s*$/,'');
+ const nodes=[...host.children];host.remove();bowlingPdfExport(nodes,'Groups',841.89,595.28,css);
+
 }
 function shareCurrentDraw(){
  // The dedicated A4 draw layout is easier to save as a PDF and share than a screenshot of controls.
@@ -3839,7 +3854,7 @@ function printPlayingSchedule(){
  document.body.appendChild(overlay);document.body.classList.add('ssp-printing');
  const close=()=>{overlay.remove();document.body.classList.remove('ssp-printing');document.removeEventListener('keydown',escapePreview)};
  function escapePreview(e){if(e.key==='Escape')close()}
- document.addEventListener('keydown',escapePreview);overlay.querySelector('#sspBack').onclick=close;overlay.querySelector('#sspPrint').onclick=()=>printFromUserTap();
+ document.addEventListener('keydown',escapePreview);overlay.querySelector('#sspBack').onclick=close;overlay.querySelector('#sspPrint').textContent='Create / Share PDF';overlay.querySelector('#sspPrint').onclick=()=>bowlingPdfExport([...overlay.querySelectorAll('.ssp-page')],'Playing schedule');
 }
 
 function prepareScorecardPrint(){
@@ -3891,7 +3906,7 @@ function prepareScorecardPrint(){
  document.getElementById('scorecardPrintPreview')?.remove();document.body.appendChild(overlay);document.body.classList.add('sc-printing');
  const fit=()=>{for(const wrap of overlay.querySelectorAll('.sc-preview-wrap')){const sheet=wrap.firstElementChild;const scale=Math.min(1,(overlay.clientWidth-20)/sheet.offsetWidth);wrap.style.setProperty('--sc-scale',scale);wrap.style.width=sheet.offsetWidth*scale+'px';wrap.style.height=sheet.offsetHeight*scale+'px'}};
  const close=()=>{overlay.remove();document.body.classList.remove('sc-printing');window.removeEventListener('resize',fit)};
- overlay.querySelector('.back').onclick=close;overlay.querySelector('.print').onclick=printFromUserTap;overlay.querySelector('.share').onclick=printFromUserTap;overlay.querySelector('.share').textContent='Share via print preview';window.addEventListener('resize',fit);fit();
+ overlay.querySelector('.back').onclick=close;overlay.querySelector('.print').onclick=printFromUserTap;overlay.querySelector('.share').onclick=()=>bowlingPdfExport([...overlay.querySelectorAll('.sheet')],'Scorecards',isA3?841.89:595.28,isA3?1190.55:841.89);overlay.querySelector('.share').textContent='Create / Share PDF';window.addEventListener('resize',fit);fit();
 
 }
 function matchSideInfo(c=comp()){
@@ -4123,10 +4138,8 @@ function printGroupTables(){
  host.innerHTML=inner;document.body.appendChild(host);
  let style=document.getElementById('printTablesStyle');
  if(!style){style=document.createElement('style');style.id='printTablesStyle';style.textContent='@media screen{#printTablesHost{display:none}}@media print{@page{size:A4 landscape;margin:10mm}body.printing-tables>*:not(#printTablesHost){display:none!important}body.printing-tables #printTablesHost{display:block!important;font-family:Arial,sans-serif;color:#111;margin:0}.print-table-page{break-after:page}.print-table-page:last-child{break-after:auto}.print-table-page h1{font-size:22px;margin:0 0 3px}.print-table-sub{font-size:11px;color:#555;margin:0 0 8px}.print-table-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.print-table-group{break-inside:avoid}.print-table-group-full{grid-column:1 / -1}.print-table-group h2{font-size:15px;margin:0;background:#111!important;color:#fff!important;padding:5px 7px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-table-group table{width:100%;border-collapse:collapse;font-size:9.5px}.print-table-group th,.print-table-group td{border:1px solid #777;padding:3px 4px;text-align:left}.print-table-group th{background:#eee!important;font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-table-group .num{text-align:center}.print-table-group .pts{font-weight:700}.print-table-foot{font-size:8px;color:#666;margin-top:6px}}';document.head.appendChild(style)}
- document.body.classList.add('printing-tables');
- let cleaned=false;let cleanup=()=>{if(cleaned)return;cleaned=true;document.body.classList.remove('printing-tables');host.remove();window.removeEventListener('afterprint',cleanup)};
- window.addEventListener('afterprint',cleanup,{once:true});
- printFromUserTap();
+ const css=style.textContent.split('@media print{')[1].replace(/}\s*$/,'');const nodes=[...host.children];host.remove();bowlingPdfExport(nodes,'Group tables',841.89,595.28,css);
+
 }
 
 function ensureStageFlow(c=comp()){
