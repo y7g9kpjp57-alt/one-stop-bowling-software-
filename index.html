@@ -1755,6 +1755,9 @@ function drawPrintDocument(c=comp()){
  }
  return pages.join('');
 }
+function printFromUserTap(){
+ try{window.focus();window.print()}catch(e){appAlert('Printing is unavailable in this browser. Open the website directly in Safari and use its Share menu > Print.')}
+}
 function printCurrentDraw(){
  let c=comp(),documentHtml=drawPrintDocument(c);
  if(!documentHtml){appAlert('Allocate teams to groups before printing the draw.');return}
@@ -1793,7 +1796,7 @@ function printCurrentDraw(){
  let removed=false;
  const cleanup=()=>{if(removed)return;removed=true;document.body.classList.remove('printing-draw-document');host.remove();window.removeEventListener('afterprint',cleanup)};
  window.addEventListener('afterprint',cleanup,{once:true});
- setTimeout(()=>{try{window.print()}catch(err){cleanup();appAlert('Could not open the print preview. Please try again.')}setTimeout(cleanup,15000)},100);
+ printFromUserTap();
 }
 function shareCurrentDraw(){
  // The dedicated A4 draw layout is easier to save as a PDF and share than a screenshot of controls.
@@ -3836,10 +3839,7 @@ function printPlayingSchedule(){
  document.body.appendChild(overlay);document.body.classList.add('ssp-printing');
  const close=()=>{overlay.remove();document.body.classList.remove('ssp-printing');document.removeEventListener('keydown',escapePreview)};
  function escapePreview(e){if(e.key==='Escape')close()}
- document.addEventListener('keydown',escapePreview);overlay.querySelector('#sspBack').onclick=close;overlay.querySelector('#sspPrint').onclick=()=>{
- const w=window.open('','_blank');if(!w){appAlert('Allow pop-ups to open the printable schedule.');return}
- w.document.open();w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — Playing schedule</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#172536;margin:0}section{padding:8px;break-after:page;page-break-after:always}section:last-child{break-after:auto;page-break-after:auto}h1{font-size:22px;margin:0 0 6px}h2{font-size:18px;margin:0 0 8px}p{margin:0 0 14px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #aab7c3;padding:9px 5px;text-align:left;overflow-wrap:normal;word-break:normal}th{background:#e6edf4}th:nth-child(1){width:20%}th:nth-child(2){width:10%}th:nth-child(3){width:8%}th:nth-child(4),th:nth-child(5){width:31%}tr{break-inside:avoid}.ssp-start td{border-top:2px solid #526b80}nav{padding:12px;display:flex;gap:10px}button{padding:10px}@media print{nav{display:none}section{padding:0}body{font-size:11pt}}</style></head><body><nav><button onclick="window.close()">Back to schedule</button><button onclick="window.print()">Print / Save PDF</button></nav><main>${pages}</main></body></html>`);w.document.close();
- };
+ document.addEventListener('keydown',escapePreview);overlay.querySelector('#sspBack').onclick=close;overlay.querySelector('#sspPrint').onclick=()=>printFromUserTap();
 }
 
 function prepareScorecardPrint(){
@@ -3891,7 +3891,7 @@ function prepareScorecardPrint(){
  document.getElementById('scorecardPrintPreview')?.remove();document.body.appendChild(overlay);document.body.classList.add('sc-printing');
  const fit=()=>{for(const wrap of overlay.querySelectorAll('.sc-preview-wrap')){const sheet=wrap.firstElementChild;const scale=Math.min(1,(overlay.clientWidth-20)/sheet.offsetWidth);wrap.style.setProperty('--sc-scale',scale);wrap.style.width=sheet.offsetWidth*scale+'px';wrap.style.height=sheet.offsetHeight*scale+'px'}};
  const close=()=>{overlay.remove();document.body.classList.remove('sc-printing');window.removeEventListener('resize',fit)};
- overlay.querySelector('.back').onclick=close;overlay.querySelector('.print').onclick=()=>window.print();overlay.querySelector('.share').onclick=()=>{alert('On iPhone: tap Print / Save PDF, then use the share icon in the print preview to save or share the PDF.');window.print()};window.addEventListener('resize',fit);fit();
+ overlay.querySelector('.back').onclick=close;overlay.querySelector('.print').onclick=printFromUserTap;overlay.querySelector('.share').onclick=printFromUserTap;overlay.querySelector('.share').textContent='Share via print preview';window.addEventListener('resize',fit);fit();
 
 }
 function matchSideInfo(c=comp()){
@@ -4126,7 +4126,7 @@ function printGroupTables(){
  document.body.classList.add('printing-tables');
  let cleaned=false;let cleanup=()=>{if(cleaned)return;cleaned=true;document.body.classList.remove('printing-tables');host.remove();window.removeEventListener('afterprint',cleanup)};
  window.addEventListener('afterprint',cleanup,{once:true});
- setTimeout(()=>{try{window.print()}catch(e){cleanup();appAlert('Could not open the print screen on this device. Please try again.')}setTimeout(cleanup,5000)},80);
+ printFromUserTap();
 }
 
 function ensureStageFlow(c=comp()){
