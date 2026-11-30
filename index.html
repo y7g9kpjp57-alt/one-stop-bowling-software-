@@ -1549,6 +1549,7 @@ async function showNewTournamentWizard(){
   let selected=clubSel?.value||(currentAppRole!=='owner'&&clubs.length===1?clubs[0].id:''),club=clubs.find(x=>String(x.id)===String(selected)),enabled=!!club?.enable_two_triples_league,existing=type.querySelector('option[value="league"]');
   if(enabled&&!existing){let o=document.createElement('option');o.value='league';o.textContent='Black Isle and District Indoor Bowling League';type.insertBefore(o,type.querySelector('option[value="knockout"]'))}
   if(!enabled&&existing){if(type.value==='league')type.value='standard';existing.remove()}
+  let fyr=type.querySelector('option[value="fyrish"]'),allowed=/ardross\s+alness/i.test(club?.name||'');if(allowed&&!fyr){fyr=document.createElement('option');fyr.value='fyrish';fyr.textContent='Fyrish 2-4-2 Pairs';type.appendChild(fyr)}if(!allowed&&fyr){if(type.value==='fyrish')type.value='standard';fyr.remove()}
   let note=document.getElementById('ntLeagueFeatureNote');if(note)note.textContent=enabled?'Special indoor league format enabled for '+(club?.name||'this club')+'.':'Special indoor league format is only shown for clubs with it enabled.';
  };
  let toggle=()=>{
@@ -1556,7 +1557,7 @@ async function showNewTournamentWizard(){
   let agg=type.value==='aggregate',wick=type.value==='wick64',online=entryMode.value==='online',entries=document.getElementById('ntEntriesField'),teams=document.getElementById('ntTeams'),onlineBox=document.getElementById('ntOnlineEntrySetup');
   if(entries)entries.classList.toggle('hidden',agg||online);
   if(onlineBox)onlineBox.classList.toggle('hidden',!online);
-  if(teams){teams.readOnly=wick;if(wick)teams.value=64}
+  if(teams){teams.readOnly=wick||type.value==='fyrish';if(wick)teams.value=64;if(type.value==='fyrish')teams.value=24}if(type.value==='fyrish'){entryMode.value='manual';if(onlineBox)onlineBox.classList.add('hidden');if(entries)entries.classList.remove('hidden');let nm=document.getElementById('ntName');if(!nm.value.trim())nm.value='Fyrish 2-4-2 Pairs'}
   let help=document.getElementById('ntEntryModeHelp');if(help)help.textContent=online?'Collect entries first. Detailed tournament setup can wait until you know the final entry numbers.':'Use this when you already know the number of teams and want to continue with the normal setup.';
  };
  type.onchange=toggle;entryMode.onchange=toggle;if(clubSel)clubSel.onchange=toggle;toggle();
@@ -1564,7 +1565,9 @@ async function showNewTournamentWizard(){
  document.getElementById('ntCreate').onclick=async()=>{
   let name=document.getElementById('ntName').value.trim();if(!name)return appAlert('Please enter a tournament name.');
   let online=entryMode.value==='online',t=type.value,n=t==='wick64'?64:(online?2:Math.max(2,+document.getElementById('ntTeams')?.value||16));
+  if(t==='fyrish'){n=24;online=false}
   let requestedClub=document.getElementById('ntClubAccount')?.value||(currentAppRole!=='owner'&&clubs.length===1?clubs[0].id:null);
+  if(t==='fyrish'&&!/ardross\s+alness/i.test(clubs.find(x=>String(x.id)===String(requestedClub))?.name||''))return appAlert('Fyrish is available only under Ardross Alness.');
   if(t==='league'&&!clubs.find(x=>String(x.id)===String(requestedClub))?.enable_two_triples_league)return appAlert('The 2-Triples Aggregate League format is not enabled for this club.');
   if(online&&t==='aggregate')return appAlert('Online entry collection is not available for Aggregate Team / District matches. Choose Manual Entries for this format.');
   let closes=document.getElementById('ntEntryCloses')?.value||null;
@@ -1576,6 +1579,7 @@ async function showNewTournamentWizard(){
   else{
    if(t==='wick64')Object.assign(c.settings,{specialPreset:'wick64',teamCount:64,groupSize:4,manualGroups:16,drawMethod:'manual',gameType:'triples',ends:15,start:'09:00',minutes:115,changeoverMinutes:5,greensCount:3,rinksPerGreen:6,rinks:18,eventFormat:'two_day',day1TargetFinish:'21:00',day2Start:'09:00',qualify:'top2',bestRunners:0,autoFillKnockout:false,wickGreenNames:['Green 1','Green 2','Green 3'],wickMainGreen:'Green 1',wickDay2Gap:20});
    if(t==='league')Object.assign(c.settings,{specialPreset:'league',teamCount:n,gameType:'triples',ends:18,start:'18:30',minutes:120,rinks:2,leagueGreenName:document.getElementById('ntClub').value.trim()||'Main Green',leagueFormat:'home_away',leagueSessionsPerWeek:1,leagueTargetWeeks:10,leagueStartDate:new Date().toISOString().slice(0,10),drawMethod:'league',qualify:'winners',autoFillKnockout:false,leagueScoring:'two_triples_aggregate'});
+   if(t==='fyrish')Object.assign(c.settings,{tournamentType:'standard',specialPreset:'fyrish',clubName:'Ardross Alness Bowling Club',teamCount:24,groupSize:4,manualGroups:6,gameType:'pairs',shortMat:true,ends:12,minutes:80,knockoutMinutes:80,knockoutMinutesManual:true,changeoverMinutes:10,start:'09:00',day2Start:'09:00',eventFormat:'two_day',eventDate:'2026-12-05',rinks:2,qualify:'top2',autoFillKnockout:false,winPts:2,drawPts:1,scheduleVenues:['Tain','Alness','Invergordon'],groupVenueMap:{A:'Tain',B:'Tain',C:'Alness',D:'Alness',E:'Invergordon',F:'Invergordon'}});
    c.settings.teamCount=n;c.teams=Array.from({length:n},(_,i)=>({id:'t'+(i+1),name:'Team '+(i+1),group:t==='league'?'League':'',drawPos:null,players:[]}))
   }
   let selectedClub=requestedClub||null;
@@ -2146,6 +2150,7 @@ function headToHeadWinner(c,aId,bId){
 }
 function manualTieWinner(c,aId,bId){return String(c.tieBreakWinners?.[tieBreakKey(aId,bId)]||'')}
 function compareStandingRows(c,a,b){
+ if(isFyrish(c))return fyrCompare(c,a,b);
  let d=b.pts-a.pts||b.sd-a.sd;if(d)return d;
  let h=headToHeadWinner(c,a.id,b.id);if(h)return h===String(a.id)?-1:1;
  d=b.sf-a.sf;if(d)return d;
@@ -2159,7 +2164,7 @@ function unresolvedStandingTies(c=comp(),st=standings(c)){
   for(let i=0;i<rows.length-1;i++){
    let a=rows[i],b=rows[i+1];
    if(a.pts!==b.pts||a.sd!==b.sd||a.sf!==b.sf)continue;
-   if(headToHeadWinner(c,a.id,b.id)||manualTieWinner(c,a.id,b.id))continue;
+   if(isFyrish(c)){if(a.ew!==b.ew||manualTieWinner(c,a.id,b.id))continue}else if(headToHeadWinner(c,a.id,b.id)||manualTieWinner(c,a.id,b.id))continue;
    out.push({group:g,a,b,key:tieBreakKey(a.id,b.id)});
   }
  });
@@ -2169,7 +2174,8 @@ function setManualTieWinner(key,winner){let c=comp();c.tieBreakWinners=c.tieBrea
 function standings(c=comp()){
  let out={};c.teams.forEach(t=>out[t.group]??=[]);c.teams.forEach(t=>{if(t.group)out[t.group].push({id:t.id,name:t.name,p:0,w:0,d:0,l:0,sf:0,sa:0,sd:0,pts:0})});
  let map={};Object.values(out).flat().forEach(r=>map[r.id]=r);
- c.fixtures.filter(completed).forEach(f=>{let a=map[f.a],b=map[f.b];if(!a||!b)return;let sa=+f.scoreA,sb=+f.scoreB;a.p++;b.p++;a.sf+=sa;a.sa+=sb;b.sf+=sb;b.sa+=sa;if(sa>sb){a.w++;b.l++;a.pts+=c.settings.winPts}else if(sb>sa){b.w++;a.l++;b.pts+=c.settings.winPts}else if(sa===0&&sb===0){}else{a.d++;b.d++;a.pts+=c.settings.drawPts;b.pts+=c.settings.drawPts}});
+ c.fixtures.filter(completed).forEach(f=>{let a=map[f.a],b=map[f.b];if(!a||!b)return;let sa=+f.scoreA,sb=+f.scoreB;a.p++;b.p++;a.sf+=sa;a.sa+=sb;b.sf+=sb;b.sa+=sa;if(sa>sb){a.w++;b.l++;a.pts+=c.settings.winPts}else if(sb>sa){b.w++;a.l++;b.pts+=c.settings.winPts}else if(sa===0&&sb===0&&!isFyrish(c)){}else{a.d++;b.d++;a.pts+=c.settings.drawPts;b.pts+=c.settings.drawPts}});
+ if(isFyrish(c)){Object.values(map).forEach(r=>r.ew=0);c.fixtures.filter(completed).forEach(f=>{(f.liveEnds||[]).forEach(e=>{if(+e.a>+e.b&&map[f.a])map[f.a].ew++;if(+e.b>+e.a&&map[f.b])map[f.b].ew++})})}
  Object.values(out).forEach(rows=>rows.forEach(r=>r.sd=r.sf-r.sa));Object.values(out).forEach(rows=>rows.sort((a,b)=>compareStandingRows(c,a,b)));return out
 }
 
@@ -2202,6 +2208,7 @@ function baseQualifiers(c=comp()){
 }
 function nextKnockoutSize(n){let size=2;while(size<n)size*=2;return size}
 function qualifiers(c=comp()){
+ if(isFyrish(c))return fyrSeeds(c);
  let out=baseQualifiers(c),auto=c.settings?.autoFillKnockout!==false;
  if(!auto||out.length<2)return out;
  let target=nextKnockoutSize(out.length);
@@ -3095,7 +3102,15 @@ function assignRinksAvoidTeamRepeats(fixtures,rinkCount){
  }
  return fixtures;
 }
+function isFyrish(c){return c?.settings?.specialPreset==='fyrish'}
+function fyrCompare(c,a,b){let d=b.pts-a.pts||b.sd-a.sd||b.sf-a.sf||(b.ew||0)-(a.ew||0);if(d)return d;let w=manualTieWinner(c,a.id,b.id);return w?(w===String(a.id)?-1:1):0}
+function fyrSeeds(c){let st=standings(c),g=Object.keys(st).filter(Boolean).sort();return [0,1].flatMap(i=>g.map(k=>st[k][i]&&({...st[k][i],group:k,pos:i+1})).filter(Boolean).sort((a,b)=>fyrCompare(c,a,b)))}
+function fyrFixtures(c){if(c.teams.length!==24)return appAlert('Fyrish requires 24 pairs.');if(c.teams.some(t=>!t.group)){if(c.settings.drawMethod==='manual')return appAlert('Complete the manual draw first.');generateDraw()}let fs=[],g='ABCDEF';for(let i=0;i<6;i++){let teams=c.teams.filter(t=>t.group===g[i]);if(teams.length!==4)return appAlert('Each group must contain four pairs.');roundRobin(teams).forEach((games,r)=>games.forEach((m,j)=>{let session=r*2+j+1,game=fs.length+1;fs.push({id:'f'+game,game,group:g[i],round:r+1,session,rink:i%2+1,venue:c.settings.groupVenueMap[g[i]],start:addMinutes(c.settings.start,(session-1)*90),a:m[0].id,b:m[1].id,nameA:m[0].name,nameB:m[1].name,scoreA:'',scoreB:''})}))}c.fixtures=fs;c.knockout=[];saveDB();return true}
+function fyrMatch(c,ri,i,a,b){let names=['Preliminary round','Quarter-finals','Semi-finals','Final'],prefix=['P','QF','SF','F'],slot=[0,2,4,5][ri]+Math.floor(i/2);return {id:`sko${ri+1}_${i+1}`,label:prefix[ri]+(i+1),roundName:names[ri],a,b,scoreA:'',scoreB:'',venue:'Alness',rink:i%2+1,start:addMinutes(c.settings.day2Start||'09:00',slot*90)}}
+function fyrKnockout(c){if(c.fixtures.length!==36||!c.fixtures.every(completed))return appAlert('Complete all 36 group games first.');if(c.knockout.flat().some(completed))return appAlert('Existing knockout results must be cleared before regenerating.');let q=fyrSeeds(c);if(q.length!==12)return appAlert('Expected 12 qualifiers.');let ties=[];for(let i=0;i<11;i++)if(i!==5&&fyrCompare(c,q[i],q[i+1])===0)ties.push([q[i],q[i+1]]);if(unresolvedStandingTies(c).length)return appAlert('Resolve group ties in Tables first.');for(let [a,b] of ties){let v=prompt('Equal seeds: draw lots, then enter 1 for '+a.name+' or 2 for '+b.name);if(!['1','2'].includes(v))return;c.tieBreakWinners=c.tieBreakWinners||{};c.tieBreakWinners[tieBreakKey(a.id,b.id)]=v==='1'?a.id:b.id}q=fyrSeeds(c);let left=[q[7],q[4],q[6],q[5]],right=[q[8],q[11],q[9],q[10]],bye=[q[0],q[3],q[1],q[2]];function search(i,pool,out){if(i===4)return out;for(let j=0;j<pool.length;j++){let b=pool[j];if(left[i].group===b.group||bye[i].group===b.group||bye[i].group===left[i].group)continue;let v=search(i+1,pool.filter((_,k)=>k!==j),out.concat(b));if(v)return v}return null}let selected=search(0,right,[]);if(!selected)return appAlert('No repeat-free seeded draw found; manual review required.');c.fyrishByeIds=bye.map(x=>x.id);c.knockout=[left.map((a,i)=>fyrMatch(c,0,i,a.id,selected[i].id))];c.knockoutLiveDrawRound='';c.knockoutLiveDrawDone={};saveDB();render()}
+function fyrAdvance(c){let r=c.knockout||[];for(let i=0;i<3;i++){if(!r[i]||!standardRoundComplete(r[i]))break;if(r[i+1])continue;let w=standardRoundWinners(r[i]);if(i===0){if(c.fyrishByeIds?.length!==4)return;r.push(w.map((a,j)=>fyrMatch(c,1,j,c.fyrishByeIds[j],a)))}else r.push(Array.from({length:w.length/2},(_,j)=>fyrMatch(c,i+1,j,w[j*2],w[j*2+1])))}c.knockout=r}
 function generateFixtures(){
+ if(isFyrish(comp()))return fyrFixtures(comp());
  let c=comp(),x=c.settings;if((x.tournamentType||'standard')==='wick64')return generateWick64Fixtures(c);if((x.tournamentType||'standard')==='league')return generateLeagueFixtures(c);
  let unassigned=c.teams.filter(t=>!t.group);
  if(x.drawMethod==='manual'&&unassigned.length){appAlert('Complete the manual draw first.');return false}
@@ -4389,6 +4404,7 @@ function renderTables(s){
  let archived=!!c.archivedAt;
  let stageCard=!archived&&role==='admin'?`<div class="card"><h2>Group Stage Progress</h2>${groupMarked?`<div class="oknotice notice"><b>Group stage complete ✓</b><div class="meta">The knockout stage can now be managed from the Knockout tab.</div></div><button class="btn secondary" id="reopenGroups">Re-open Group Stage</button>`:`<p class="muted">${groupsDone?(unresolved.length?'All scores are in, but a full tie still needs resolved before qualification can be confirmed.':'All group results are in. Confirm the section is complete when you are ready to move on.'):'Complete all group games first. The button will become available when every final score is entered.'}</p><button class="btn success" id="completeGroups" ${groupsDone&&!unresolved.length?'':'disabled'}>Complete Group Stage & Continue</button>`}</div>`:'';
  let tieCard=!archived&&unresolved.length?`<div class="card"><h2>Tie-break Required</h2><p class="muted">Order used: Points → Shot Difference → Head-to-Head → Shots For → one-bowl shoot-out/manual decision.</p>${unresolved.map(t=>`<div class="notice" style="margin-bottom:8px"><b>Group ${esc(t.group)}:</b> ${esc(t.a.name)} and ${esc(t.b.name)} are still completely level.<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span>Winner of tie-break:</span><select data-tie-key="${esc(t.key)}"><option value="">Select winner</option><option value="${esc(t.a.id)}">${esc(t.a.name)}</option><option value="${esc(t.b.id)}">${esc(t.b.name)}</option></select><button class="btn primary" data-save-tie="${esc(t.key)}">Save</button></div></div>`).join('')}</div>`:'';
+ if(isFyrish(c))tieCard=tieCard.replace("Points → Shot Difference → Head-to-Head → Shots For → one-bowl shoot-out/manual decision.","Points → Shot Difference → Shots For → Ends Won → drawing of lots.");
  let tablesGrid=`<div class="groupgrid">${keys.map(g=>`<div class="groupbox"><h3>Group ${g}</h3><div class="tablewrap"><table style="min-width:520px"><thead><tr><th>Pos</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>SF</th><th>SA</th><th>SD</th><th>Pts</th></tr></thead><tbody>${st[g].map((r,i)=>`<tr><td><b>${i+1}</b></td><td>${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.sf}</td><td>${r.sa}</td><td>${r.sd>0?'+':''}${r.sd}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
  s.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><h2 style="margin-bottom:4px">Group Tables</h2><p class="muted" style="margin:0">Current standings from completed results.</p></div><button class="btn primary" id="printTablesBtn">Print / Save PDF</button></div></div>${archived?'<div class="oknotice notice"><b>Archived results — view only.</b></div>':''}${tablesGrid}${stageCard}${tieCard}`;
  let b=document.getElementById('printTablesBtn');if(b)b.onclick=printGroupTables;let cg=document.getElementById('completeGroups');if(cg)cg.onclick=completeGroupStage;let rg=document.getElementById('reopenGroups');if(rg)rg.onclick=reopenGroupStage;document.querySelectorAll('[data-save-tie]').forEach(btn=>btn.onclick=()=>{let key=btn.dataset.saveTie,sel=document.querySelector(`[data-tie-key="${key}"]`),winner=sel?.value;if(!winner)return appAlert('Select the tie-break winner first.');setManualTieWinner(key,winner)});
@@ -4502,6 +4518,7 @@ function makeStandardNextRound(c,winners,roundIndex,manualOrder=null){
 }
 function liveDrawTargetIndex(c=comp()){let v=c.knockoutLiveDrawRound||'';if(!v)return -1;let rounds=normaliseStandardKnockout(c);for(let i=1;i<8;i++){let prev=rounds[i-1];if(!prev)break;let nextMatches=Math.ceil(prev.length/2),name=koRoundNameFromCount(nextMatches);if(name===v)return i}return -1}
 function advanceStandardKnockout(c=comp()){
+ if(isFyrish(c))return fyrAdvance(c);
  if((c.settings.tournamentType||'standard')==='knockout')return;
  let rounds=normaliseStandardKnockout(c);if(!rounds.length)return;
  for(let ri=0;ri<rounds.length;ri++){
@@ -4566,7 +4583,7 @@ function saveStandardKnockoutMatch(matchId){
 }
 
 function wick64QualifierGreen(q,c=comp()){return wick64GroupGreen(q?.group||'',c)}
-function generateKnockout(){let c=comp(),q=qualifiers();if(q.length<2){appAlert('Not enough qualifiers yet.');return}let wick=(c.settings.tournamentType||'standard')==='wick64',greens=scheduleVenueNames(c),start=c.settings.day2Start||'09:00',matches;
+function generateKnockout(){if(isFyrish(comp()))return fyrKnockout(comp());let c=comp(),q=qualifiers();if(q.length<2){appAlert('Not enough qualifiers yet.');return}let wick=(c.settings.tournamentType||'standard')==='wick64',greens=scheduleVenueNames(c),start=c.settings.day2Start||'09:00',matches;
  if(wick){
   let byGreen={};greens.forEach(g=>byGreen[g]=[]);
   q.forEach(item=>{let g=wick64QualifierGreen(item,c);(byGreen[g]||(byGreen[g]=[])).push(item)});
@@ -4625,6 +4642,7 @@ function renderKnockout(s){
  let pendingLive=-1;for(let i=1;i<rounds.length+1;i++){let prev=rounds[i-1];if(prev&&standardRoundComplete(prev)){let nm=koRoundNameFromCount(Math.ceil(standardRoundWinners(prev).length/2));if(nm===liveTarget&&!rounds[i]){pendingLive=i;break}}}
  s.innerHTML=`<div class="card"><h2>Knockout</h2><p class="muted">Traditional bracket view. Enter each result and the winner progresses automatically, unless you have selected a live draw for a later round.</p><div>${q.map((x,i)=>`<span class="pill ${x.autoFilled?'done':'wait'}" style="margin:3px">${i+1}. ${esc(x.name)} <span class="qual">(${x.group}${x.pos}${x.autoFilled?' • best remaining':''})</span></span>`).join('')||'No qualifiers yet.'}</div>${qInfo.baseCount>=2&&c.settings?.autoFillKnockout!==false&&qInfo.target!==qInfo.baseCount?`<div class="oknotice notice" style="margin-top:12px"><b>Automatic bracket balancing:</b> ${qInfo.baseCount} normal qualifier${qInfo.baseCount===1?'':'s'} → ${qInfo.target}-position knockout. ${qInfo.addedCount?`${qInfo.addedCount} best remaining team${qInfo.addedCount===1?'':'s'} added.`:''}${qInfo.byes?` ${qInfo.byes} bye${qInfo.byes===1?'':'s'} required because only ${qInfo.total} teams are available.`:''}</div>`:''}${role==='admin'?`<div class="ko-controls"><button class="btn primary" id="genKO">Automatic Knockout</button><button class="btn secondary" id="manualKO">Select Knockout Manually</button>${rounds.length?'<button class="btn secondary" id="editKoSchedule">Times / Greens / Rinks</button>':''}${rounds.length?'<button class="btn secondary" id="printKoDraw">Print / Save PDF</button>':''}</div><div class="field" style="max-width:320px;margin-top:12px"><label>Live draw at a later stage</label><select id="liveKoRound">${liveOptions.map(v=>`<option value="${v}" ${v===liveTarget?'selected':''}>${v||'No live draw — automatic progression'}</option>`).join('')}</select></div>`:''}${rounds.length?`<div class="${rematches?'notice':'oknotice notice'}" style="margin-top:12px"><b>First-round group protection:</b> ${rematches?`${rematches} same-group rematch${rematches===1?'':'es'} could not be avoided.`:'No same-group rematches in the first knockout round.'}</div>`:''}${pendingLive>=0&&role==='admin'?`<button class="btn success" id="openLiveKo" style="width:100%;margin-top:10px">Start ${esc(liveTarget)} Live Draw</button>`:''}</div>${stagePanel}${rounds.length?`<div class="card"><div class="ko-focus-note"><b>Results and fixtures:</b> view completed scores and upcoming matches. Tap Enter Scores only when you want to record a result.</div><div class="bracket ko-focused-bracket">${(()=>{let current=rounds.findIndex(r=>!standardRoundComplete(r));if(current<0)current=Math.max(0,rounds.length-1);return rounds.map((round,ri)=>ri<current&&standardRoundComplete(round)?compactCompletedKnockoutRoundHTML(round,ri,c):activeKnockoutRoundHTML(round,ri,c)).join('')})()}</div></div>`:''}`;
  if(role==='admin'&&document.getElementById('genKO'))document.getElementById('genKO').onclick=generateKnockout;if(role==='admin'&&document.getElementById('manualKO'))document.getElementById('manualKO').onclick=openManualKnockoutSelection;let eks=document.getElementById('editKoSchedule');if(eks)eks.onclick=openKnockoutScheduleEditor;let pk=document.getElementById('printKoDraw');if(pk)pk.onclick=printKnockoutDraw;document.querySelectorAll('[data-save-stdko-live]').forEach(b=>b.onclick=()=>saveStandardKnockoutLive(b.dataset.saveStdkoLive));
+ if(isFyrish(c)){document.getElementById('manualKO')?.remove();document.getElementById('liveKoRound')?.remove();let info=document.createElement('div');info.className='notice';info.textContent='Fyrish: seeds 1–4 receive quarter-final byes. 12 ends; no new jack after 75 minutes. 80 minutes allocated plus 10 minutes changeover.';s.prepend(info)}
  let sel=document.getElementById('liveKoRound');if(sel)sel.onchange=()=>{c.knockoutLiveDrawRound=sel.value;c.knockoutLiveDrawDone={};if(sel.value){let idx=liveDrawTargetIndex(c);if(idx>=0&&c.knockout[idx]&&!c.knockout[idx].some(completed))c.knockout=c.knockout.slice(0,idx)}advanceStandardKnockout(c);saveDB();render()};
  let ld=document.getElementById('openLiveKo');if(ld)ld.onclick=()=>openLiveKnockoutDraw(pendingLive);
  document.querySelectorAll('[data-complete-ko-round]').forEach(b=>b.onclick=()=>completeKnockoutRoundStage(+b.dataset.completeKoRound));document.querySelectorAll('[data-reopen-ko-round]').forEach(b=>b.onclick=()=>reopenKnockoutRoundStage(+b.dataset.reopenKoRound));
