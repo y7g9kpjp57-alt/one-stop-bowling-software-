@@ -829,6 +829,22 @@ body[data-osb-role=admin] #bottomNav button{min-height:53px}
 }
 
 </style>
+<style id="osb-tv-exit">
+@media screen {
+ .tv-mode .tv-controls #tvExit {
+   background:#f8fafc;color:#082f49;border:1px solid #bae6fd;
+   font-weight:800;border-radius:7px;min-height:40px;padding:9px 13px;
+   white-space:nowrap;cursor:pointer;
+ }
+ .tv-mode .tv-controls #tvExit:hover,.tv-mode .tv-controls #tvExit:focus-visible {
+   background:#dbeafe;outline:2px solid #7dd3fc;outline-offset:2px;
+ }
+}
+@media screen and (max-width:760px) {
+ .tv-mode .tv-controls {width:100%;}
+ .tv-mode .tv-controls #tvExit {flex:1 0 100%;text-align:left;min-height:44px;}
+}
+</style>
 </head>
 <body>
 <header class="top">
@@ -951,7 +967,7 @@ function surfaceStartupNotice(){if(startupSoftNotice){appToast(startupSoftNotice
 const SUPABASE_URL='https://oexgvfbgxtcxhnmscuob.supabase.co';
 const SUPABASE_KEY='sb_publishable_Q9GQwbevHNobyIiQ5XC76w_PvJZSJuY';
 const LIVE_STATE_ID='demo';
-const APP_VERSION='2026.12.23.175'; // scorecard print pagination fix; native print sheet handles sharing
+const APP_VERSION='2026.12.23.176'; // scorecard print pagination fix; native print sheet handles sharing
 let cloud=null,cloudReady=false,cloudApplying=false,cloudChannel=null,currentUser=null,currentAppRole='public',currentAccess=null,currentClubs=[],authRequestedRole=null,authMode='signin',remoteRefreshTimer=null,realtimeRenderTimer=null,realtimeFullRefreshTimer=null,notificationRefreshTimer=null,accessNotificationCount=0,remoteSaveBusy=false,remotePushTimer=null,remotePushRequested=false,remoteLastPushAt=0,remoteTournamentId=localStorage.getItem('bowlsRemoteTournamentId')||'',remoteTournamentCode=localStorage.getItem('bowlsRemoteTournamentCode')||'',remoteAccessRole=localStorage.getItem('bowlsRemoteAccessRole')||'',remoteClubId=localStorage.getItem('bowlsRemoteClubId')||'',remoteClubName=localStorage.getItem('bowlsRemoteClubName')||'',remoteRevision=Number(localStorage.getItem('bowlsRemoteRevision')||'0')||0,clubFeatureCache={};
 const APPKEY='bowlsTournamentProOfflineV2';
 const OFFLINE_QUEUE_KEY='bowlsOfflineSyncQueueV1';
@@ -1901,6 +1917,7 @@ async function initCloudSync(){
   if(new URLSearchParams(location.search).has('rink_token')){await startRinkGuest();return}
   let params=new URLSearchParams(location.search),code=params.get('code');
   if(code){await openTournamentByCode(code);return}
+  if(params.get('from_tv')==='1'&&selectTvReturnCompetition(params)){setSyncNotice('Local tournament • Build '+APP_VERSION,true);return}
   if(remoteTournamentCode){
    let opened=await openTournamentByCode(remoteTournamentCode);
    if(opened&&comp()?.archivedAt&&currentUser){let switched=await openBestActiveTournament();if(switched)return}
@@ -6018,10 +6035,40 @@ function tvPagesFor(c){
   {title:'Up Next',body:()=>tvUpcomingCompactHTML(tvUpcoming(c),c)}
  ];
 }
+// TV exit is a navigation-only operation. Retain the tournament identity without saving competition data.
+function tvReturnUrl(c=comp()){
+ const source=new URL(location.href),destination=new URL(source.pathname,source.origin);
+ const code=(source.searchParams.get('code')||remoteTournamentCode||'').trim();
+ const tid=source.searchParams.get('tid')||remoteTournamentId||'';
+ const id=c?.id||source.searchParams.get('comp')||'';
+ if(code)destination.searchParams.set('code',code);
+ if(tid)destination.searchParams.set('tid',tid);
+ if(id)destination.searchParams.set('comp',id);
+ destination.searchParams.set('view','public');
+ destination.searchParams.set('from_tv','1');
+ return destination.href;
+}
+function exitTvDisplay(){
+ const destination=tvReturnUrl();
+ if(tvTimer!==null){clearInterval(tvTimer);tvTimer=null}
+ try{
+  if(document.fullscreenElement)document.exitFullscreen?.()?.catch(()=>{});
+  else if(document.webkitFullscreenElement)document.webkitExitFullscreen?.();
+ }catch(e){console.warn('Could not exit fullscreen before returning',e)}
+ location.replace(destination);
+}
+function selectTvReturnCompetition(params){
+ const id=params.get('comp');
+ if(!id||!db?.competitions?.some(c=>String(c.id)===id))return false;
+ db.active=db.competitions.find(c=>String(c.id)===id).id;
+ return true;
+}
+
 function renderTv(){
  let c=comp(),pages=tvPagesFor(c),idx=tvPage%pages.length,p=pages[idx],body=p.body(),effective=effectiveTvDisplayMode(c),modeLabel=tvDisplayMode==='auto'?`Auto: ${effective==='knockout'?'Knockout':'Groups'}`:(tvDisplayMode==='knockout'?'Knockout':'Groups');
  document.body.className='tv-mode';
- document.body.innerHTML=`<div class="tv-wrap"><div class="tv-head"><div class="tv-head-main"><div class="tv-broadcast-brand">One Stop Bowling</div><div class="tv-titleblock"><h1>${esc(c.title)}</h1><div class="sub">${esc(c.settings.clubName||'')} • ${p.title}</div></div><span class="tv-live-badge">RESULTS</span></div><div class="tv-controls"><button id="tvMode">Mode: ${modeLabel}</button><button id="tvPrev">◀</button><button id="tvPause">${tvPaused?'Resume':'Pause'}</button><button id="tvNext">▶</button><button id="tvFull">Full Screen</button></div></div>${body}<div class="tv-footer"><span>One Stop Bowling Software • TV Display</span><span>20 sec rotation • ${modeLabel} • Screen ${idx+1}/${pages.length}</span></div></div>`;
+ document.body.innerHTML=`<div class="tv-wrap"><div class="tv-head"><div class="tv-head-main"><div class="tv-broadcast-brand">One Stop Bowling</div><div class="tv-titleblock"><h1>${esc(c.title)}</h1><div class="sub">${esc(c.settings.clubName||'')} • ${p.title}</div></div><span class="tv-live-badge">RESULTS</span></div><div class="tv-controls"><button type="button" id="tvExit">‹ Back to Tournament</button><button id="tvMode">Mode: ${modeLabel}</button><button id="tvPrev">◀</button><button id="tvPause">${tvPaused?'Resume':'Pause'}</button><button id="tvNext">▶</button><button id="tvFull">Full Screen</button></div></div>${body}<div class="tv-footer"><span>One Stop Bowling Software • TV Display</span><span>20 sec rotation • ${modeLabel} • Screen ${idx+1}/${pages.length}</span></div></div>`;
+ document.getElementById('tvExit').onclick=exitTvDisplay;
  document.getElementById('tvMode').onclick=()=>{let modes=['auto','groups','knockout'],i=modes.indexOf(tvDisplayMode);setTvDisplayMode(modes[(i+1)%modes.length],c)};
  document.getElementById('tvPrev').onclick=()=>{tvPage=(tvPage+pages.length-1)%pages.length;renderTv()};
  document.getElementById('tvNext').onclick=()=>{tvPage=(tvPage+1)%pages.length;renderTv()};
@@ -6046,7 +6093,7 @@ function startTv(){
  if(!boundCode)window.addEventListener('storage',()=>{db=loadDB();if(boundComp&&db?.competitions?.some(x=>x.id===boundComp))db.active=boundComp;renderTv()})
 }
 window.addEventListener('offline',()=>updateConnectivityNotice());window.addEventListener('online',()=>{updateConnectivityNotice('Back online • checking for unsynced changes…');setTimeout(flushOfflineQueue,300)});
-let params=new URLSearchParams(location.search);if(params.get('tv')==='1'){initCloudSync().then(()=>startTv())}else{let initial=params.get('view');if(!params.has('rink_token'))render();surfaceStartupNotice();updateConnectivityNotice();initCloudSync().then(()=>{if(initial==='scorer'||initial==='admin')requestRole(initial);setTimeout(flushOfflineQueue,500)});if(!params.has('code')&&!params.has('view')&&!params.has('rink_token')&&!params.has('rink')&&!params.has('mat')&&!params.has('score')){showAppOverview();document.documentElement.classList.remove('osb-starting-home');}}
+let params=new URLSearchParams(location.search);if(params.get('tv')==='1'){initCloudSync().then(()=>startTv())}else{let initial=params.get('view'),returningFromTv=params.get('from_tv')==='1'&&initial==='public';if(returningFromTv)selectTvReturnCompetition(params);if(!params.has('rink_token'))render();surfaceStartupNotice();updateConnectivityNotice();initCloudSync().then(async()=>{if(returningFromTv){selectTvReturnCompetition(params);await requestRole('public');try{let u=new URL(location.href);u.searchParams.delete('from_tv');history.replaceState({},'',u)}catch(e){console.warn('Could not clear TV return marker',e)}}else if(initial==='scorer'||initial==='admin')requestRole(initial);setTimeout(flushOfflineQueue,500)});if(!params.has('code')&&!params.has('view')&&!params.has('rink_token')&&!params.has('rink')&&!params.has('mat')&&!params.has('score')){showAppOverview();document.documentElement.classList.remove('osb-starting-home');}}
 // ===== Build 138 / basic regression checks =====
 function runCoreSelfTests(){
  const tests=[];const t=(name,fn)=>{try{if(!fn())throw new Error('failed');tests.push({name,ok:true})}catch(e){tests.push({name,ok:false,error:e.message});console.error('Self-test failed:',name,e)}};
