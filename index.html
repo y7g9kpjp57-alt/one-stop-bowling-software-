@@ -845,6 +845,46 @@ body[data-osb-role=admin] #bottomNav button{min-height:53px}
  .tv-mode .tv-controls #tvExit {flex:1 0 100%;text-align:left;min-height:44px;}
 }
 </style>
+
+<style id="osb-phase4-layout">
+/* Phase 4 – layout/navigation refinement. Documents and scorecard print media retain their existing styles. */
+@media screen {
+ .osb-view-back {display:flex;align-items:center;margin:0 0 10px;gap:8px;}
+ .osb-view-back .btn {background:#fff;color:#173b65;border:1px solid #cbd9e7;min-height:42px;padding:9px 13px;border-radius:9px;font-weight:750;text-align:left;}
+ .osb-view-back .btn:hover {background:#eaf1f9;}
+ .osb-view-back .osb-save-setup-shortcut {margin-left:auto;background:#0369a1;color:#fff;border-color:#0369a1;}
+ .osb-view-back .osb-save-setup-shortcut:hover {background:#075985;}
+ .osb-setup-caution {margin:0 0 12px;}
+ .osb-option-hidden,.osb-setup-section[hidden] {display:none!important;}
+ .osb-filter-tabs {grid-template-columns:repeat(5,minmax(0,1fr));}
+ .osb-filter-tabs button {font-size:12px;padding:6px 4px;min-height:40px;white-space:normal;overflow-wrap:normal;}
+ .osb-status.osb-upcoming {background:#fff1d6;color:#854d0e;}
+ .osb-status.osb-active {background:#e0efff;color:#1e4d88;}
+ .osb-status.osb-complete {background:#e1f4e8;color:#166534;}
+ .osb-status.osb-archived {background:#e9eef4;color:#475569;}
+ .osb-status {display:inline-block;border-radius:999px;padding:5px 9px;font-size:12px;font-weight:750;white-space:nowrap;}
+ .osb-section-fields {gap:12px;}
+ .osb-setup-section > summary {min-height:44px;display:list-item;}
+ .osb-section-fields .field>label:first-child {font-weight:750;color:#193c62;}
+ .osb-section-fields .field .meta {line-height:1.4;}
+ .osb-section-fields .field input:not([type=checkbox]):not([type=radio]),.osb-section-fields .field select {min-height:44px;}
+ body[data-osb-tab="builder"] #saveBuilder {min-height:48px;width:100%;font-size:16px;margin-top:10px;}
+ .osb-document-button {min-height:44px;line-height:1.3;border-radius:9px;padding:10px 13px;white-space:normal;}
+ .scorecard-actions {align-items:center;gap:10px;}
+ .draw-share-actions {gap:8px;}
+ #screen .btn:focus-visible,#tabs button:focus-visible,#bottomNav button:focus-visible,.osb-tournament-tile:focus-visible,.osb-home-tile:focus-visible,.osb-filter-tabs button:focus-visible {outline:3px solid #7bb9ef;outline-offset:2px;}
+ body[data-osb-tab="builder"] #screen>.card h2 {font-size:clamp(21px,2.6vw,27px);}
+}
+@media screen and (max-width:760px){
+ .osb-filter-tabs {grid-template-columns:repeat(3,minmax(0,1fr));}
+ .osb-filter-tabs button {font-size:12px;min-height:42px;}
+ .osb-view-back .btn {min-height:44px;}
+ .osb-section-fields {gap:11px;}
+ .draw-share-actions>.btn,.scorecard-actions>.btn {flex:1 1 140px;min-width:0;}
+ .scorecard-actions>label {flex:1 1 100%;}
+}
+
+</style>
 </head>
 <body>
 <header class="top">
@@ -967,7 +1007,7 @@ function surfaceStartupNotice(){if(startupSoftNotice){appToast(startupSoftNotice
 const SUPABASE_URL='https://oexgvfbgxtcxhnmscuob.supabase.co';
 const SUPABASE_KEY='sb_publishable_Q9GQwbevHNobyIiQ5XC76w_PvJZSJuY';
 const LIVE_STATE_ID='demo';
-const APP_VERSION='2026.12.23.176'; // scorecard print pagination fix; native print sheet handles sharing
+const APP_VERSION='2026.12.23.177'; // scorecard print pagination fix; native print sheet handles sharing
 let cloud=null,cloudReady=false,cloudApplying=false,cloudChannel=null,currentUser=null,currentAppRole='public',currentAccess=null,currentClubs=[],authRequestedRole=null,authMode='signin',remoteRefreshTimer=null,realtimeRenderTimer=null,realtimeFullRefreshTimer=null,notificationRefreshTimer=null,accessNotificationCount=0,remoteSaveBusy=false,remotePushTimer=null,remotePushRequested=false,remoteLastPushAt=0,remoteTournamentId=localStorage.getItem('bowlsRemoteTournamentId')||'',remoteTournamentCode=localStorage.getItem('bowlsRemoteTournamentCode')||'',remoteAccessRole=localStorage.getItem('bowlsRemoteAccessRole')||'',remoteClubId=localStorage.getItem('bowlsRemoteClubId')||'',remoteClubName=localStorage.getItem('bowlsRemoteClubName')||'',remoteRevision=Number(localStorage.getItem('bowlsRemoteRevision')||'0')||0,clubFeatureCache={};
 const APPKEY='bowlsTournamentProOfflineV2';
 const OFFLINE_QUEUE_KEY='bowlsOfflineSyncQueueV1';
@@ -1145,17 +1185,21 @@ async function createShareableTournament(){
  setRemoteTournament(row.id,row.code,'owner','','',0);startRemoteRefresh();setTournamentNotice();appAlert('Tournament code: '+row.code+'\n\nShare this code with scorers and spectators.');render();
 }
 function stopRemoteRefresh(){
+ osbHiddenRenderPending=false;
  if(remoteRefreshTimer){clearInterval(remoteRefreshTimer);remoteRefreshTimer=null}
  if(realtimeRenderTimer){clearTimeout(realtimeRenderTimer);realtimeRenderTimer=null}
  if(realtimeFullRefreshTimer){clearTimeout(realtimeFullRefreshTimer);realtimeFullRefreshTimer=null}
  if(cloudChannel&&cloud){try{cloud.removeChannel(cloudChannel)}catch(e){console.warn('Realtime channel cleanup failed',e)}cloudChannel=null}
 }
+let osbHiddenRenderPending=false;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&osbHiddenRenderPending){osbHiddenRenderPending=false;scheduleRealtimeRender(120)}});
 function scheduleRealtimeRender(delay=120){
  if(document.getElementById('manualKoEditor'))return;
  if(realtimeRenderTimer)clearTimeout(realtimeRenderTimer);
  realtimeRenderTimer=setTimeout(()=>{
   realtimeRenderTimer=null;
-  if(document.hidden||scoringRefreshBlocked()||(tab==='builder'&&setupDirty)){scheduleRealtimeRender(500);return}
+  if(document.hidden){osbHiddenRenderPending=true;return}
+  if(scoringRefreshBlocked()||(tab==='builder'&&setupDirty)){scheduleRealtimeRender(500);return}
   if(new URLSearchParams(location.search).get('tv')==='1')renderTv();else render()
  },delay)
 }
@@ -1499,21 +1543,20 @@ async function showMyTournaments(){
  // Keep active tournaments at the top and archived tournaments at the bottom.
  // Within each section, show the newest tournament first.
  rows=rows.slice().sort((a,b)=>{
-   let aArchived=tournamentStateStatus(a)==='Archived'?1:0;
-   let bArchived=tournamentStateStatus(b)==='Archived'?1:0;
-   if(aArchived!==bArchived)return aArchived-bArchived;
+   let aStatus=OSB_STATUS_ORDER.indexOf(tournamentDisplayStatus(tournamentStatePrimary(a),a)),bStatus=OSB_STATUS_ORDER.indexOf(tournamentDisplayStatus(tournamentStatePrimary(b),b));
+   if(aStatus!==bStatus)return aStatus-bStatus;
    let ad=tournamentStatePrimary(a)?.created||a?.created_at||a?.updated_at||'';
    let bd=tournamentStatePrimary(b)?.created||b?.created_at||b?.updated_at||'';
    return new Date(bd||0)-new Date(ad||0);
  });
  list.innerHTML=rows.map((r,i)=>{
-   let c=tournamentStatePrimary(r),status=tournamentStateStatus(r),roleLabel=r.access_role==='owner'?'Organiser':(r.access_role||'Public');
+   let c=tournamentStatePrimary(r),status=tournamentStateStatus(r),displayStatus=tournamentDisplayStatus(c,r),roleLabel=r.access_role==='owner'?'Organiser':(r.access_role||'Public');
    let canManage=['owner','admin'].includes(r.access_role||'');
    return `<div class="card ${String(r.id||'')===String(remoteTournamentId||'')?'ux-current-tournament':''}" style="box-shadow:none" data-my-row="${i}">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">
       <div style="min-width:220px;flex:1"><h3 style="margin-bottom:5px">${esc((c?.title||r.title||'Untitled tournament').trim())}</h3>
        <div class="meta">Code <b>${esc(r.code||'—')}</b>${r.club_name?' • Club <b>'+esc(r.club_name)+'</b>':''} • Created ${esc(tournamentCreatedLabel(r))}</div>
-       <div style="margin-top:8px"><span class="pill ${status==='Archived'?'wait':'done'}">${status}</span> <span class="pill wait">${esc(roleLabel)}</span></div>
+       <div style="margin-top:8px"><span class="osb-status ${tournamentStatusClass(displayStatus)}">${displayStatus}</span> <span class="pill wait">${esc(roleLabel)}</span></div>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end">
        <button class="btn primary" data-my-open="${i}">Open Tournament</button>
@@ -2374,8 +2417,152 @@ function setupMobileKeyboardNav(){
 }
 setupMobileKeyboardNav();
 
-function renderNav(){let tabs=tabsFor().filter(x=>x[0]!=='rankings'||rankingNavAllowed()||rankingsGlobalView); if(!tabs.some(x=>x[0]===tab))tab=tabs[0][0];let badge=accessNotificationCount>0?`<span class="notify-badge">${accessNotificationCount>99?'99+':accessNotificationCount}</span>`:'';let doneTabs=new Set(role==='admin'?uxStageInfo(comp()).filter(x=>x.done).map(x=>x.id):[]);document.getElementById('tabs').innerHTML=tabs.map(x=>`<button class="${tab===x[0]?'active':''}" data-tab="${x[0]}">${doneTabs.has(x[0])&&x[0]!=='dashboard'?'✓ ':''}${x[1]}${x[0]==='admin'?badge:''}</button>`).join('');let wanted=role==='admin'?['dashboard','quick','knockout','tables','admin']:role==='scorer'?['quick','knockout','fixtures','tables']:['dashboard','tables','fixtures','knockout'];let mobileTabs=wanted.map(k=>tabs.find(x=>x[0]===k)).filter(Boolean).slice(0,5);document.getElementById('bottomNav').innerHTML=mobileTabs.map(x=>`<button class="${tab===x[0]?'active':''}" data-tab="${x[0]}"><b>${x[2]}</b>${x[1]}${x[0]==='admin'?badge:''}</button>`).join('');document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{let next=b.dataset.tab;if(!next||next===tab)return;tab=next;if(next!=='rankings')rankingsGlobalView=false;sessionStorage.setItem('bowlsNavFreshV1','1');render()});updateAdminRoleBadge()}
-function renderSelect(){let s=document.getElementById('competitionSelect');s.innerHTML=db.competitions.map(c=>`<option value="${c.id}" ${c.id===comp().id?'selected':''}>${esc(competitionDisplayName(c)||'Untitled competition')}${c.archivedAt?' — Archived':''}</option>`).join('');s.onchange=()=>{db.active=s.value;saveDB();sessionStorage.setItem('bowlsNavFreshV1','1');render()}}
+// Phase 4: tournament status labels and view state are presentation-only.
+function tournamentDisplayStatus(c,row=null,today=null){
+ if(c?.archivedAt||c?.status==='archived'||row?.status==='archived')return 'Archived';
+ if(!c)return 'Active';
+ const type=c.settings?.tournamentType||'standard',fixtures=Array.isArray(c.fixtures)?c.fixtures:[],rounds=Array.isArray(c.knockout)?c.knockout:[];
+ const finalScore=m=>{
+  if(!m||m.scoreA==null||m.scoreB==null||m.scoreA===''||m.scoreB==='')return false;
+  const a=Number(m.scoreA),b=Number(m.scoreB);
+  if(!Number.isFinite(a)||!Number.isFinite(b))return false;
+  if(c.settings?.gameType==='singles'&&(c.settings?.singlesScoring||'first21')==='first21')return Math.max(a,b)>=21&&a!==b;
+  return true;
+ };
+ const last=rounds[rounds.length-1],matches=Array.isArray(last)?last:Array.isArray(last?.matches)?last.matches:[];
+ const terminal=matches.length===1&&(!matches[0]?.roundName||String(matches[0].roundName).trim().toLowerCase()==='final');
+ if(terminal&&finalScore(matches[0])&&seasonHomeWinner(c))return 'Completed';
+ if(type==='league'&&fixtures.length&&fixtures.every(f=>['triple1A','triple1B','triple2A','triple2B'].every(k=>f[k]!=null&&f[k]!==''&&Number.isFinite(Number(f[k])))))return 'Completed';
+ const aggregate=Array.isArray(c.aggregateScores)?c.aggregateScores:[];
+ if(type==='aggregate'&&aggregate.length>=Math.max(1,Number(c.settings?.aggregateRinks)||Number(c.settings?.rinks)||1)&&aggregate.every(finalScore))return 'Completed';
+ const played=m=>m&&(m.scoreA!=null&&m.scoreA!==''||m.scoreB!=null&&m.scoreB!==''||m.liveTotalA!=null&&m.liveTotalA!==''||m.liveTotalB!=null&&m.liveTotalB!==''||(Array.isArray(m.liveEnds)?m.liveEnds:[]).some(e=>e&&(e.a!=null&&e.a!==''||e.b!=null&&e.b!==''))||['triple1A','triple1B','triple2A','triple2B'].some(k=>m[k]!=null&&m[k]!==''));
+ const hasPlay=fixtures.some(played)||aggregate.some(played)||rounds.some(r=>(Array.isArray(r)?r:Array.isArray(r?.matches)?r.matches:[]).some(played));
+ if(!today){const now=new Date();today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')}
+ const date=String(c.settings?.eventDate||'');
+ if(!hasPlay&&!c.stageFlow?.groupCompleteAt&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>today)return 'Upcoming';
+ return 'Active';
+}
+function tournamentStatusClass(status){
+ return ({Upcoming:'osb-upcoming',Active:'osb-active',Completed:'osb-complete',Archived:'osb-archived'})[status]||'osb-active';
+}
+const OSB_STATUS_ORDER=['Active','Upcoming','Completed','Archived'];
+// Keep stable navigation DOM nodes across a score refresh rather than rebuilding unchanged menus.
+const osbMarkupCache=new WeakMap();
+function setStableMarkup(node,markup){
+ if(!node)return false;
+ if(osbMarkupCache.get(node)===markup&&node.childElementCount>0)return false;
+ node.innerHTML=markup;osbMarkupCache.set(node,markup);return true;
+}
+let osbRenderedView=null,osbBackTarget=null;
+const osbViewStates=new Map();
+let osbNavHistory={key:'',current:'',trail:[]};
+function osbViewContext(c=comp()){
+ const tournament=JSON.stringify([String(remoteTournamentId||''),String(c?.id||''),role]);
+ return {tournament,tab,key:JSON.stringify([tournament,tab])};
+}
+function trackTournamentView(view){
+ if(osbNavHistory.key!==view.tournament){osbNavHistory={key:view.tournament,current:view.tab,trail:[]};return}
+ if(osbNavHistory.current!==view.tab){
+  if(osbNavHistory.current){osbNavHistory.trail.push(osbNavHistory.current);if(osbNavHistory.trail.length>25)osbNavHistory.trail.shift()}
+  osbNavHistory.current=view.tab;
+ }
+}
+function allowedTournamentTabs(){
+ return tabsFor().filter(t=>t[0]!=='rankings'||rankingNavAllowed()||rankingsGlobalView);
+}
+function mayLeaveSetup(next){
+ if(tab==='builder'&&next!=='builder'&&setupDirty){
+  if(!confirm('Leave tournament setup? Changes that have not been saved may be lost.'))return false;
+  setupDirty=false;
+ }
+ return true;
+}
+function tournamentBackTarget(available){
+ for(let i=osbNavHistory.trail.length-1;i>=0;i--){
+  let dest=osbNavHistory.trail[i];
+  if(dest!==tab&&available.some(t=>t[0]===dest))return {tab:dest,index:i};
+ }
+ const home=available.find(t=>t[0]==='dashboard')||available[0];
+ return home&&home[0]!==tab?{tab:home[0],index:-1}:null;
+}
+function mountTournamentBack(screen){
+ if(!screen||tab==='dashboard')return;
+ const available=allowedTournamentTabs(),target=tournamentBackTarget(available);
+ if(!target)return;
+ const name=available.find(t=>t[0]===target.tab)?.[1]||'Tournament';
+ const bar=document.createElement('div');bar.className='osb-view-back noPrint';
+ bar.innerHTML='<button type="button" class="btn secondary">‹ Back to '+esc(target.tab==='dashboard'?'Tournament':name)+'</button>';
+ bar.querySelector('button').onclick=()=>{
+  if(!mayLeaveSetup(target.tab))return;
+  osbNavHistory.trail=target.index>=0?osbNavHistory.trail.slice(0,target.index):[];
+  osbNavHistory.current=target.tab;
+  tab=target.tab;osbBackTarget=osbViewContext().key;
+  if(tab!=='rankings')rankingsGlobalView=false;
+  sessionStorage.setItem('bowlsNavFreshV1','1');render();
+ };
+ const save=tab==='builder'?screen.querySelector('#saveBuilder'):null;
+ if(save&&!save.disabled&&role==='admin'){
+  const shortcut=document.createElement('button');shortcut.type='button';shortcut.className='btn primary osb-save-setup-shortcut';shortcut.textContent='Save Setup';shortcut.onclick=()=>save.click();bar.appendChild(shortcut);
+ }
+ screen.prepend(bar);
+}
+function captureScoringUiState(){
+ const view=osbRenderedView;
+ if(!view)return null;
+ const state={key:view.key,scrollY:window.scrollY||0,scoreOpen:[...document.querySelectorAll('details[data-score-panel][open]')].map(d=>String(d.dataset.scorePanel)),panels:[...document.querySelectorAll('details[data-osb-view-panel]')].map(d=>[d.dataset.osbViewPanel,d.open])};
+ osbViewStates.delete(view.key);osbViewStates.set(view.key,state);
+ if(osbViewStates.size>30)osbViewStates.delete(osbViewStates.keys().next().value);
+ return state;
+}
+function restoreScoringUiState(state=null,restoreScroll=true){
+ const view=osbRenderedView;
+ if(!view)return;
+ const found=state||osbViewStates.get(view.key),same=found?.key===view.key;
+ if(same){
+  const scores=new Set(found.scoreOpen),panels=new Map(found.panels);
+  document.querySelectorAll('details[data-score-panel]').forEach(d=>{d.open=scores.has(String(d.dataset.scorePanel))});
+  document.querySelectorAll('details[data-osb-view-panel]').forEach(d=>{if(panels.has(d.dataset.osbViewPanel))d.open=panels.get(d.dataset.osbViewPanel)});
+ }
+ document.querySelectorAll('details[data-score-panel],details[data-osb-view-panel]').forEach(d=>d.addEventListener('toggle',()=>{if(d.isConnected&&osbRenderedView?.key===view.key)captureScoringUiState()}));
+ if(restoreScroll&&same&&Number.isFinite(found.scrollY))requestAnimationFrame(()=>{if(osbRenderedView?.key===view.key)window.scrollTo(0,found.scrollY)});
+}
+function finishTournamentPresentation(screen,c){
+ const view=osbViewContext(c),changed=osbRenderedView?.key!==view.key,returning=osbBackTarget===view.key;
+ const fresh=sessionStorage.getItem('bowlsNavFreshV1')==='1';
+ sessionStorage.removeItem('bowlsNavFreshV1');osbBackTarget=null;
+ osbRenderedView=view;trackTournamentView(view);
+ mountTournamentBack(screen);
+ if(returning||(!changed&&!fresh))restoreScoringUiState();
+ else{
+  restoreScoringUiState(null,false);
+  requestAnimationFrame(()=>{if(osbRenderedView?.key===view.key)window.scrollTo({top:0,behavior:'instant'})});
+ }
+ // Style original document actions without replacing their handlers or PDF layouts.
+ for(const id of ['printDrawBtn','shareDrawBtn','printSchedule','printCards','printTablesBtn','printArchivedKo','printKoDraw','printKoOnly','printRinkQr','rinkQrPrint','printGroupsList']){
+  screen.querySelector('#'+id)?.classList.add('osb-document-button');
+ }
+}
+// Coalesce identical consecutive planner change/blur work without changing its calculations.
+function makePlannerUiScheduler({isCurrent,signature,calculate,markPending,delay=45}){
+ let timer=null,token=0,lastKey=null,lastAt=0,pending=false;
+ function cancel(){token++;pending=false;if(timer!==null){clearTimeout(timer);timer=null}}
+ function flush(force=false){
+  const hadPending=pending;cancel();if(!isCurrent())return false;
+  const key=signature(),now=Date.now();
+  if(!force&&!hadPending&&key===lastKey&&now-lastAt<180)return false;
+  calculate();lastKey=signature();lastAt=Date.now();return true;
+ }
+ function defer(){
+  if(!isCurrent())return;
+  if(timer===null&&signature()===lastKey&&Date.now()-lastAt<180)return;
+  cancel();pending=true;markPending();const current=token;
+  timer=setTimeout(()=>{timer=null;requestAnimationFrame(()=>{if(current===token&&isCurrent())flush(true)})},delay);
+ }
+ return {flush,defer,cancel};
+}
+
+function renderNav(){let tabs=tabsFor().filter(x=>x[0]!=='rankings'||rankingNavAllowed()||rankingsGlobalView); if(!tabs.some(x=>x[0]===tab))tab=tabs[0][0];let badge=accessNotificationCount>0?`<span class="notify-badge">${accessNotificationCount>99?'99+':accessNotificationCount}</span>`:'';let doneTabs=new Set(role==='admin'?uxStageInfo(comp()).filter(x=>x.done).map(x=>x.id):[]);setStableMarkup(document.getElementById('tabs'),tabs.map(x=>`<button class="${tab===x[0]?'active':''}" data-tab="${x[0]}" ${tab===x[0]?'aria-current="page"':''}>${doneTabs.has(x[0])&&x[0]!=='dashboard'?'✓ ':''}${x[1]}${x[0]==='admin'?badge:''}</button>`).join(''));let wanted=role==='admin'?['dashboard','quick','knockout','tables','admin']:role==='scorer'?['quick','knockout','fixtures','tables']:['dashboard','tables','fixtures','knockout'];let mobileTabs=wanted.map(k=>tabs.find(x=>x[0]===k)).filter(Boolean).slice(0,5);setStableMarkup(document.getElementById('bottomNav'),mobileTabs.map(x=>`<button class="${tab===x[0]?'active':''}" data-tab="${x[0]}" ${tab===x[0]?'aria-current="page"':''}><b>${x[2]}</b>${x[1]}${x[0]==='admin'?badge:''}</button>`).join(''));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{let next=b.dataset.tab;if(!next||next===tab||!mayLeaveSetup(next))return;tab=next;if(next!=='rankings')rankingsGlobalView=false;sessionStorage.setItem('bowlsNavFreshV1','1');render()});updateAdminRoleBadge()}
+function renderSelect(){let s=document.getElementById('competitionSelect');setStableMarkup(s,db.competitions.map(c=>`<option value="${c.id}" ${c.id===comp().id?'selected':''}>${esc(competitionDisplayName(c)||'Untitled competition')}${c.archivedAt?' — Archived':''}</option>`).join(''));s.value=comp().id;s.onchange=()=>{db.active=s.value;saveDB();sessionStorage.setItem('bowlsNavFreshV1','1');render()}}
 
 function wireGlobalToolbar(){
  let a=document.getElementById('accessBtn');
@@ -2394,24 +2581,6 @@ function applyArchivedReadOnly(s,c){
  s.insertAdjacentHTML('afterbegin',`<div class="oknotice notice"><b>Archived competition — view only.</b> Completed ${new Date(c.archivedAt).toLocaleString()}. You can view the original setup, teams, draw and schedule, but changes are locked.</div>`);
  s.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=true);
  s.querySelectorAll('button').forEach(btn=>{let t=(btn.textContent||'').toLowerCase();if(!t.includes('print')&&!t.includes('pdf')&&!t.includes('view'))btn.disabled=true});
-}
-const SCORING_UI_KEY='bowlsScoringUiStateV1';
-function captureScoringUiState(){
- try{
-  let state={tab,role,scrollY:window.scrollY||0,open:[...document.querySelectorAll('details[data-score-panel][open]')].map(d=>d.dataset.scorePanel).filter(Boolean)};
-  let sp=document.getElementById('sessionPick'),vp=document.getElementById('venuePick');
-  if(sp)state.session=sp.value;if(vp)state.venue=vp.value;
-  sessionStorage.setItem(SCORING_UI_KEY,JSON.stringify(state));return state
- }catch(e){return null}
-}
-function restoreScoringUiState(state=null){
- try{
-  if(!state)state=JSON.parse(sessionStorage.getItem(SCORING_UI_KEY)||'null');
-  if(!state||state.tab!==tab)return;
-  (state.open||[]).forEach(id=>{let d=document.querySelector(`details[data-score-panel="${CSS.escape(String(id))}"]`);if(d)d.open=true});
-  document.querySelectorAll('details[data-score-panel]').forEach(d=>d.addEventListener('toggle',()=>captureScoringUiState()));
-  if(Number.isFinite(+state.scrollY))requestAnimationFrame(()=>window.scrollTo(0,+state.scrollY||0))
- }catch(e){console.warn('Non-fatal app error',e)}
 }
 function undoLastLiveEnd(obj,c=comp()){
  if(!obj)return false;
@@ -2450,7 +2619,7 @@ function showAppOverview(){
  </div>
  <section class="osb-browse-section" aria-label="Saved tournaments">
  <h3 class="osb-section-heading">Your tournaments <span id="osbOverviewCount" class="muted"></span></h3>
- <div class="osb-tournament-filters"><label for="osbTournamentSearch" class="osb-sr-only">Search tournaments</label><input id="osbTournamentSearch" type="search" placeholder="Search tournaments or code…" autocomplete="off"><div class="osb-filter-tabs" role="group" aria-label="Tournament status"><button type="button" data-osb-filter="all" aria-pressed="true">All</button><button type="button" data-osb-filter="active" aria-pressed="false">Active</button><button type="button" data-osb-filter="completed" aria-pressed="false">Completed</button></div></div>
+ <div class="osb-tournament-filters"><label for="osbTournamentSearch" class="osb-sr-only">Search tournaments</label><input id="osbTournamentSearch" type="search" placeholder="Search tournaments or code…" autocomplete="off"><div class="osb-filter-tabs" role="group" aria-label="Tournament status"><button type="button" data-osb-filter="all" aria-pressed="true">All</button><button type="button" data-osb-filter="active" aria-pressed="false">Active</button><button type="button" data-osb-filter="upcoming" aria-pressed="false">Upcoming</button><button type="button" data-osb-filter="completed" aria-pressed="false">Completed</button><button type="button" data-osb-filter="archived" aria-pressed="false">Archived</button></div></div>
  <div id="appOverviewBody" aria-live="polite"><p class="muted">Loading saved tournaments…</p></div>
  </section>
  </div>`;
@@ -2469,20 +2638,17 @@ function showAppOverview(){
  const paintOverview=()=>{
   if(!el.isConnected)return;
   const query=el.querySelector('#osbTournamentSearch').value.trim().toLowerCase();
-  let visible=overviewItems.filter(x=>{
-   const winner=seasonHomeWinner(x.c),finished=!!(x.c?.archivedAt||winner);
-   const matchesStatus=overviewFilter==='all'||(overviewFilter==='completed'?finished:!finished);
-   return matchesStatus&&[competitionDisplayName(x.c),x.code,x.c?.settings?.clubName,winner].some(v=>String(v||'').toLowerCase().includes(query));
+  const visible=overviewItems.map(x=>{const status=tournamentDisplayStatus(x.c,x.row),winner=['Completed','Archived'].includes(status)?seasonHomeWinner(x.c):'';return {...x,status,winner}}).filter(x=>{
+   const matchesStatus=overviewFilter==='all'||x.status.toLowerCase()===overviewFilter;
+   return matchesStatus&&[competitionDisplayName(x.c),x.code,x.c?.settings?.clubName,x.winner].some(v=>String(v||'').toLowerCase().includes(query));
   });
-  const isFinished=x=>!!(x.c?.archivedAt||seasonHomeWinner(x.c));
-  const active=visible.filter(x=>!isFinished(x)), finished=visible.filter(isFinished);
   el.querySelector('#osbOverviewCount').textContent='('+overviewItems.length+')';
   const body=el.querySelector('#appOverviewBody');
   const group=(title,arr)=>arr.length? `<h4 class="osb-list-heading">${title} <span>${arr.length}</span></h4><div class="osb-tournament-grid">${arr.map(x=>{
-   const winner=seasonHomeWinner(x.c),archived=!!x.c?.archivedAt,status=archived?'Archived':winner?'Completed':'Active';
-   return `<button class="osb-tournament-tile" data-overview-open="${esc(x.code||'')}" data-overview-local="${esc(x.c?.id||'')}"><span class="osb-tournament-row"><span class="osb-tournament-title">${esc(competitionDisplayName(x.c)||'Untitled tournament')}</span><span class="osb-status ${archived||winner?'osb-complete':'osb-active'}">${status}</span></span><span class="osb-tournament-meta">${x.code?'Code '+esc(x.code)+' · ':''}${x.c?.teams?.length||0} teams${winner?' · Winner: '+esc(winner):''}</span><span class="osb-open-hint" aria-hidden="true">›</span></button>`
+   const {winner,status}=x;
+   return `<button class="osb-tournament-tile" data-overview-open="${esc(x.code||'')}" data-overview-local="${esc(x.c?.id||'')}"><span class="osb-tournament-row"><span class="osb-tournament-title">${esc(competitionDisplayName(x.c)||'Untitled tournament')}</span><span class="osb-status ${tournamentStatusClass(status)}">${status}</span></span><span class="osb-tournament-meta">${x.code?'Code '+esc(x.code)+' · ':''}${x.c?.teams?.length||0} teams${x.c?.settings?.eventDate?' · '+esc(x.c.settings.eventDate.split('-').reverse().join('/')):''}${winner?' · Winner: '+esc(winner):''}</span><span class="osb-open-hint" aria-hidden="true">›</span></button>`
   }).join('')}</div>`:'';
-  body.innerHTML=visible.length?group('Open tournaments',active)+group('Completed / archived',finished):'<p class="osb-empty">No matching tournaments.</p>';
+  body.innerHTML=visible.length?OSB_STATUS_ORDER.map(status=>group(status==='Active'?'Active tournaments':status==='Upcoming'?'Upcoming tournaments':status==='Completed'?'Completed tournaments':'Archived tournaments',visible.filter(x=>x.status===status))).join(''):'<p class="osb-empty">No matching tournaments.</p>';
   body.querySelectorAll('[data-overview-open]').forEach(b=>b.onclick=()=>{leaveHome();if(b.dataset.overviewOpen)openTournamentByCode(b.dataset.overviewOpen);else{db.active=b.dataset.overviewLocal;saveDB();tab='dashboard';sessionStorage.setItem('bowlsNavFreshV1','1');render()}});
  };
  const draw=items=>{
@@ -2498,7 +2664,7 @@ function showAppOverview(){
  draw(local);
  if(cloud&&currentUser){cloud.rpc('bowls_list_my_tournaments').then(({data,error})=>{
   if(error||!Array.isArray(data))return;
-  const remote=data.map(r=>({c:tournamentStatePrimary(r),code:r.code,local:false})).filter(x=>x.c);
+  const remote=data.map(r=>({c:tournamentStatePrimary(r),code:r.code,local:false,row:r})).filter(x=>x.c);
   draw(remote.length?remote:local);
  }).catch(()=>{})}
 }
@@ -2697,7 +2863,7 @@ function render(){
  if(tab==='schedule')enhancePlayingSchedule(s,c);
  if(tab==='admin')organiseAdminCentre(s,c);
  if(tab==='fixtures'&&role==='public')mountPublicFixtureFilters(s,c);
- wireGlobalToolbar();if(sessionStorage.getItem('bowlsNavFreshV1')==='1'){sessionStorage.removeItem('bowlsNavFreshV1');requestAnimationFrame(()=>{let target=document.getElementById('screen');if(target){window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:0,behavior:'smooth'})})}else restoreScoringUiState();appendScorerNextMatchCard(s,c);
+ wireGlobalToolbar();appendScorerNextMatchCard(s,c);
  if(role==='admin'&&tab==='dashboard'){
   appendHealthCheckCard(s,c);appendSimpleModeHome(s,c);
   ensureUxToolbar();
@@ -2706,6 +2872,7 @@ function render(){
   for(const selector of ['#healthCheckCard','.simple-mode-card']){const item=s.querySelector(selector);if(item)extra.appendChild(item)}
   s.appendChild(extra);
  }else{appendHealthCheckCard(s,c);appendSimpleModeHome(s,c);appendUXLayer(s,c)};
+ finishTournamentPresentation(s,c);
 }
 
 const UX_LARGE_TEXT_KEY='bowlsLargeTextV1',UX_TOUR_KEY='bowlsUxTourSeenV1',UX_SNAPSHOT_KEY='bowlsSafeSnapshotV1',UX_SNAPSHOT_AT='bowlsSafeSnapshotAtV1';
@@ -2954,7 +3121,7 @@ function queueLiveAutoSave(saveForm,delay=450){
 function renderBuilder(s){
  let c=comp(),x=c.settings;x.scoringMode='live_optional';x.tournamentType=x.tournamentType||'standard';x.optimise=x.optimise||'balanced';x.qualify=x.qualify||'winner_best_runner';x.bestRunners=Number.isFinite(+x.bestRunners)?+x.bestRunners:4;x.autoFillKnockout=x.autoFillKnockout!==false;x.day1TargetFinish=x.day1TargetFinish||'21:00';x.day2Start=x.day2Start||'09:00';x.changeoverMinutes=Number.isFinite(+x.changeoverMinutes)?Math.max(0,+x.changeoverMinutes):5;x.greensCount=Math.max(1,+x.greensCount||1);x.rinksPerGreen=Math.max(1,+x.rinksPerGreen||(+x.rinks||6));x.rinks=x.greensCount*x.rinksPerGreen;x.scheduledBreakEnabled=!!x.scheduledBreakEnabled;x.scheduledBreakAfter=Math.max(1,+x.scheduledBreakAfter||2);x.scheduledBreakMinutes=Math.max(5,+x.scheduledBreakMinutes||30);x.lunchEnabled=!!x.lunchEnabled;x.lunchStart=x.lunchStart||'13:00';x.lunchMinutes=Number.isFinite(+x.lunchMinutes)?Math.max(0,+x.lunchMinutes):45;x.shortMat=!!x.shortMat;x.shortMatSecondsPerBowl=Number.isFinite(+x.shortMatSecondsPerBowl)?Math.max(20,+x.shortMatSecondsPerBowl):35;x.rankingTournament=!!x.rankingTournament;x.rankingSeason=String(x.rankingSeason||defaultRankingSeasonLabel());{let rd=defaultRankingSeasonDates(x.rankingSeason);x.rankingSeasonStart=x.rankingSeasonStart||rd.start;x.rankingSeasonEnd=x.rankingSeasonEnd||rd.end;}x.eventDate=x.eventDate||'';
  let agg=x.tournamentType==='aggregate',koOnly=x.tournamentType==='knockout';
- s.innerHTML=`<div class="card"><h2>Tournament Setup</h2><p class="muted">End-by-end / anytime scoring is always enabled. Scores can be updated during the game, with the final result confirmed when the match is complete.</p>
+ s.innerHTML=`<div class="card"><h2>Tournament Setup</h2>${!c.archivedAt&&((c.fixtures||[]).length||(c.knockout||[]).length)?'<div class="notice osb-setup-caution"><b>Existing draw:</b> changing the tournament format can clear the draw immediately. Changes to entries or group configuration can also rebuild it. Only change these if you intend to create a new draw.</div>':''}<p class="muted">End-by-end / anytime scoring is always enabled. Scores can be updated during the game, with the final result confirmed when the match is complete.</p>
  <div class="formgrid">
   <div class="field"><label>Competition name</label><input id="bTitle" value="${esc(c.title)}"></div>
   <div class="field"><label>Club / organiser</label><input id="bClub" value="${esc(x.clubName||'')}"></div>
@@ -3157,27 +3324,23 @@ function updatePlanner(){
  }
  // Keep typing responsive on phones. Heavy planner work is separated from
  // the user's tap/change so Safari can paint the selection immediately.
- let plannerDeferredTimer=null,plannerDeferredToken=0;
+ const plannerNode=document.getElementById('plannerResult');
+ const plannerScheduler=makePlannerUiScheduler({
+  isCurrent:()=>tab==='builder'&&document.getElementById('plannerResult')===plannerNode,
+  signature:()=>JSON.stringify([[...s.querySelectorAll('input,select,textarea')].map(el=>[el.id,el.value,el.checked,el.dataset.manual||'']),customGroupSizes]),
+  calculate:updatePlanner,
+  markPending:()=>{const status=document.getElementById('plannerStatus');if(status){status.textContent='Calculating…';status.className='pill wait'}}
+ });
  const schedulePlannerUpdate=()=>{};
- const flushPlannerUpdate=()=>updatePlanner();
- const deferPlannerUpdate=()=>{
-  const token=++plannerDeferredToken;
-  if(plannerDeferredTimer)clearTimeout(plannerDeferredTimer);
-  const status=document.getElementById('plannerStatus');
-  if(status){status.textContent='Calculating…';status.className='pill wait'}
-  plannerDeferredTimer=setTimeout(()=>{
-   plannerDeferredTimer=null;
-   if(token!==plannerDeferredToken)return;
-   requestAnimationFrame(()=>{if(token===plannerDeferredToken)updatePlanner()});
-  },35);
- };
+ const flushPlannerUpdate=()=>plannerScheduler.flush();
+ const deferPlannerUpdate=()=>plannerScheduler.defer();
  if(type.value==='wick64'){
   Object.assign(x,{greensCount:3,rinksPerGreen:6,rinks:18,teamCount:64,groupSize:4,manualGroups:16,gameType:'triples',ends:15,minutes:115,changeoverMinutes:5,eventFormat:'two_day',qualify:'top2',bestRunners:0,autoFillKnockout:false});
   let f={bTeams:64,bGroup:4,bGreens:3,bRinksPerGreen:6,bRinks:18,bEnds:15,bMinutes:115,bChangeover:5};
   Object.entries(f).forEach(([id,v])=>{let el=document.getElementById(id);if(el)el.value=v});
  }
  if(!s.dataset.setupDirtyBound){
-  const markSetupDirty=e=>{if(e.target&&['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))setupDirty=true};
+  const markSetupDirty=e=>{if(tab==='builder'&&e.target&&['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))setupDirty=true};
   s.addEventListener('input',markSetupDirty);
   s.addEventListener('change',markSetupDirty);
   s.dataset.setupDirtyBound='1';
@@ -3290,9 +3453,10 @@ function updatePlanner(){
   bestRunnersInput.addEventListener('change',deferPlannerUpdate);
   bestRunnersInput.addEventListener('blur',deferPlannerUpdate);
  }
- document.getElementById('useRecommendation').onclick=()=>{if(!latestRec)return;document.getElementById('bGroup').value=latestRec.g;if(latestRec.p?.sizes?.length){x.recommendedGroupSizes=[...latestRec.p.sizes];x.manualGroups=latestRec.p.sizes.length;}if(latestRec.recommendedQualify){document.getElementById('bQualify').value=latestRec.recommendedQualify;document.getElementById('bBestRunners').value=latestRec.recommendedBest??0;if(latestRec.recommendedAutoFill===false)document.getElementById('bAutoFillKo').value='no'}if(gameTypeInput?.value!=='singles'&&latestRec.recommendedMinutes){document.getElementById('bMinutes').value=latestRec.recommendedMinutes;if(koMinutesInput&&koMinutesInput.dataset.manual!=='1')koMinutesInput.value=latestRec.recommendedMinutes}setupDirty=true;updatePlanner()};
+ document.getElementById('useRecommendation').onclick=()=>{plannerScheduler.flush();if(!latestRec)return;document.getElementById('bGroup').value=latestRec.g;if(latestRec.p?.sizes?.length){x.recommendedGroupSizes=[...latestRec.p.sizes];x.manualGroups=latestRec.p.sizes.length;}if(latestRec.recommendedQualify){document.getElementById('bQualify').value=latestRec.recommendedQualify;document.getElementById('bBestRunners').value=latestRec.recommendedBest??0;if(latestRec.recommendedAutoFill===false)document.getElementById('bAutoFillKo').value='no'}if(gameTypeInput?.value!=='singles'&&latestRec.recommendedMinutes){document.getElementById('bMinutes').value=latestRec.recommendedMinutes;if(koMinutesInput&&koMinutesInput.dataset.manual!=='1')koMinutesInput.value=latestRec.recommendedMinutes}setupDirty=true;updatePlanner()};
 
  document.getElementById('saveBuilder').onclick=()=>{
+  plannerScheduler.flush();
   const useSplit=!!document.getElementById('bRinkSplit')?.checked;
   const totalRinks=(Math.max(1,Number(document.getElementById('bGreens')?.value)||1)*Math.max(1,Number(document.getElementById('bRinksPerGreen')?.value)||1));
   const chosenFirst=useSplit?Number(document.getElementById('bRinkFirst')?.value):1,chosenLast=useSplit?Number(document.getElementById('bRinkLast')?.value):totalRinks;
@@ -3331,7 +3495,7 @@ function organiseSetupDetails(screen){
  let card=screen.querySelector('.card'),type=document.getElementById('bType');if(!card||!type)return;
  let box=document.createElement('div');box.className='notice oknotice';box.id='setupDetailsSummary';
  let summary=document.createElement('div'),details=document.createElement('details'),label=document.createElement('summary'),grid=document.createElement('div');
- label.textContent='Edit tournament details';grid.className='formgrid';grid.style.marginTop='12px';details.append(label,grid);box.append(summary,details);
+ label.textContent='Edit tournament details';details.dataset.osbViewPanel='setup-details';grid.className='formgrid';grid.style.marginTop='12px';details.append(label,grid);box.append(summary,details);
  let heading=card.querySelector('h2');heading.insertAdjacentElement('afterend',box);
  let moved={};['bTitle','bClub','bType'].forEach(id=>{let el=document.getElementById(id),field=el?.closest('.field');if(field){moved[id]=field;grid.append(field)}});
  const update=()=>{let league=type.value==='league',aggregate=type.value==='aggregate',wick=type.value==='wick64';
@@ -3358,16 +3522,36 @@ function organiseSetupSections(screen){
   if(!grid)return;
   const nodes=[...grid.children].filter(n=>ids.some(id=>n.id===id||n.querySelector('#'+id)));
   if(!nodes.length)return;
-  const d=document.createElement('details');d.className='osb-setup-section';d.open=open;
+  const d=document.createElement('details');d.className='osb-setup-section';d.dataset.osbViewPanel=ids[0];d.open=open;
   const head=document.createElement('summary');head.textContent=title;
   const contents=document.createElement('div');contents.className='formgrid osb-section-fields';
   grid.insertBefore(d,nodes[0]);d.append(head,contents);nodes.forEach(n=>contents.appendChild(n));
  }
  section(first,'Playing format',['bScoring','bGame','bShortMat','singlesScoringField','endsSetupField'],true);
- section(first,'Event date and ranking settings',['bRankingTournament','bEventDate','bRankingSeason','bRankingSeasonStart','bRankingSeasonEnd'],false);
+ section(first,'Tournament date',['bEventDate'],true);
+ section(first,'SSMBF ranking settings',['bRankingTournament','bRankingSeason','bRankingSeasonStart','bRankingSeasonEnd'],false);
  section(std,'Entries and venues',['bTeams','bGroup','bGreens','bRinksPerGreen','bRinks','rinkRangeField'],true);
- section(std,'Match timings',['bStart','bMinutes','bKoMinutes','bTarget','bChangeover','bScheduledBreakEnabled','bScheduledBreakAfter','bScheduledBreakMinutes','bLunchEnabled','bLunchMinutes','bLunchStart'],true);
- section(std,'Draw and qualification',['bTeamIdentifier','bDraw','bQualify','bBestRunners','bAutoFillKo','bEvent','bGroupOverride','customGroupPanel','bOptimise'],false);
+ section(std,'Match timings',['bStart','bMinutes','bKoMinutes','bTarget','bChangeover'],true);
+ section(std,'Breaks and lunch',['bScheduledBreakEnabled','bScheduledBreakAfter','bScheduledBreakMinutes','bLunchEnabled','bLunchMinutes','bLunchStart'],false);
+ section(std,'Qualification and tournament days',['bQualify','bBestRunners','bAutoFillKo','bEvent'],true);
+ section(std,'Additional draw and display settings',['bTeamIdentifier','bDraw','bGroupOverride','customGroupPanel','bOptimise'],false);
+ const syncSetupVisibility=()=>{
+  const field=(id,visible)=>document.getElementById(id)?.closest('.field')?.classList.toggle('osb-option-hidden',!visible);
+  const ranking=screen.querySelector('[data-osb-view-panel="bRankingTournament"]'),club=document.getElementById('bClub')?.value||'',name=document.getElementById('bTitle')?.value||'';
+  const ssmbf=/\bssmbf\b/i.test(name+' '+club);
+  if(ranking)ranking.hidden=!ssmbf;
+  const rankEvent=document.getElementById('ssmbfRankingSetting');if(rankEvent)rankEvent.style.display=ssmbf?'':'none';
+  const pace=document.getElementById('bShortMatPace')?.closest('label');if(pace)pace.classList.toggle('osb-option-hidden',document.getElementById('bShortMat')?.value!=='yes');
+  const scheduled=document.getElementById('bScheduledBreakEnabled')?.value==='yes',lunch=document.getElementById('bLunchEnabled')?.value==='yes';
+  ['bScheduledBreakAfter','bScheduledBreakMinutes'].forEach(id=>field(id,scheduled));['bLunchStart','bLunchMinutes'].forEach(id=>field(id,lunch));
+  screen.querySelectorAll('.osb-setup-section').forEach(section=>{
+   const fields=[...(section.querySelector('.osb-section-fields')?.children||[])];
+   section.classList.toggle('osb-option-hidden',fields.length>0&&fields.every(n=>n.hidden||n.classList.contains('hidden')||n.classList.contains('osb-option-hidden')||n.style.display==='none'));
+  });
+ };
+ for(const id of ['bTitle','bClub'])document.getElementById(id)?.addEventListener('input',syncSetupVisibility);
+ for(const id of ['bType','bGame','bSinglesScoring','bShortMat','bScheduledBreakEnabled','bLunchEnabled','bGroupOverride'])document.getElementById(id)?.addEventListener('change',syncSetupVisibility);
+ syncSetupVisibility();
 }
 
 function scorerNextMatch(c=comp()){
@@ -3480,7 +3664,7 @@ function appendOrganiserCommandCentre(s,c){
  const next=uxNextAction(c);
  const percent=fixtures.length?Math.round(played/fixtures.length*100):0;
  const wrap=document.createElement('section');wrap.id='organiserCommandCentre';wrap.className='organiser-centre noPrint';
- wrap.innerHTML=`<div class="organiser-centre-head"><div><h2>${esc(competitionDisplayName(c)||'Your Tournament')}</h2><p>${c.archivedAt?'Archived · view only':'Tournament dashboard'}</p></div><div class="organiser-count">${played} / ${fixtures.length}<small>${gameLabel}</small></div></div><div class="organiser-meter"><span style="width:${percent}%"></span></div><div class="organiser-next"><div><small>YOUR NEXT STEP</small><strong>${esc(next.title)}</strong><p>${esc(next.text)}</p></div><button class="btn primary" data-organiser-go="${esc(next.tab)}">${esc(next.button)} →</button></div><div class="organiser-actions">${uniqueCards.map(([id,icon,title,desc])=>`<button type="button" class="organiser-action" data-organiser-go="${id}"><span class="organiser-action-icon">${icon}</span><strong>${title}</strong><small>${desc}</small><span class="organiser-chevron">›</span></button>`).join('')}</div><button type="button" class="organiser-tools" data-organiser-go="admin">⚙ Admin, printing, sharing & other tools <span>›</span></button>`;
+ wrap.innerHTML=`<div class="organiser-centre-head"><div><h2>${esc(competitionDisplayName(c)||'Your Tournament')}</h2><p>${c.archivedAt?'Archived · view only':tournamentDisplayStatus(c)+' tournament'}</p></div><div class="organiser-count">${played} / ${fixtures.length}<small>${gameLabel}</small></div></div><div class="organiser-meter"><span style="width:${percent}%"></span></div><div class="organiser-next"><div><small>YOUR NEXT STEP</small><strong>${esc(next.title)}</strong><p>${esc(next.text)}</p></div><button class="btn primary" data-organiser-go="${esc(next.tab)}">${esc(next.button)} →</button></div><div class="organiser-actions">${uniqueCards.map(([id,icon,title,desc])=>`<button type="button" class="organiser-action" data-organiser-go="${id}"><span class="organiser-action-icon">${icon}</span><strong>${title}</strong><small>${desc}</small><span class="organiser-chevron">›</span></button>`).join('')}</div><button type="button" class="organiser-tools" data-organiser-go="admin">⚙ Admin, printing, sharing & other tools <span>›</span></button>`;
  s.prepend(wrap);
  wrap.querySelectorAll('[data-organiser-go]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.organiserGo;sessionStorage.setItem('bowlsNavFreshV1','1');render()}));
  wrap.querySelector('.organiser-tools').textContent='⚙ Admin centre, reports & settings ›';
@@ -3490,7 +3674,7 @@ function publicTournamentHero(c){
  let groups=new Set((c.teams||[]).map(t=>t.group).filter(Boolean)).size;
  let venue=c.settings?.clubName||c.settings?.venue||'Bowls Tournament';
  let date='';try{date=c.settings?.eventDate?new Date(c.settings.eventDate+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):''}catch(e){}
- return `<section class="public-smart-hero"><div class="public-smart-hero-inner"><div><div class="public-live-tag">${c.archivedAt?'ARCHIVED TOURNAMENT':'TOURNAMENT RESULTS'}</div><h1 class="public-smart-title">${esc(c.title||'Tournament')}</h1><div class="public-smart-meta"><span><i>●</i>${esc(venue)}</span>${date?`<span><i>▣</i>${esc(date)}</span>`:''}<span class="osb-hero-counts">${(c.teams||[]).length} teams · ${groups} groups · ${c.settings?.rinks||0} rinks</span></div></div><button class="btn public-tv-btn publicTvHeroBtn"><span class="tvrow"><span class="tvicon">▣</span><span>TV DISPLAY<small>Open full screen live tournament view</small></span><span class="arrow">›</span></span></button></div></section>`;
+ return `<section class="public-smart-hero"><div class="public-smart-hero-inner"><div><div class="public-live-tag">${tournamentDisplayStatus(c)==='Active'?'TOURNAMENT RESULTS':tournamentDisplayStatus(c).toUpperCase()+' TOURNAMENT'}</div><h1 class="public-smart-title">${esc(c.title||'Tournament')}</h1><div class="public-smart-meta"><span><i>●</i>${esc(venue)}</span>${date?`<span><i>▣</i>${esc(date)}</span>`:''}<span class="osb-hero-counts">${(c.teams||[]).length} teams · ${groups} groups · ${c.settings?.rinks||0} rinks</span></div></div><button class="btn public-tv-btn publicTvHeroBtn"><span class="tvrow"><span class="tvicon">▣</span><span>TV DISPLAY<small>Open full screen live tournament view</small></span><span class="arrow">›</span></span></button></div></section>`;
 }
 function wirePublicTvHero(c){
  document.querySelectorAll('.publicTvHeroBtn').forEach(btn=>btn.onclick=()=>{let q=new URLSearchParams({tv:'1'});if(remoteTournamentCode)q.set('code',remoteTournamentCode);if(remoteTournamentId)q.set('tid',remoteTournamentId);q.set('comp',c.id||'');window.open(location.pathname+'?'+q.toString(),'_blank')});
@@ -3505,7 +3689,7 @@ function publicSmartDashboard(c,done,total,liveGames,leaders){
  return `<div class="public-smart">${publicTournamentHero(c)}<div class="public-quick-grid">${c.settings.tournamentType==='league'?'':`<button class="public-quick" data-public-tab="fixtures" data-osb-live-only="1"><span class="qicon">●</span><span><b>Live Scores</b><small>Games in progress</small></span><span class="qarrow">›</span></button>`}<button class="public-quick" data-public-tab="fixtures"><span class="qicon">▣</span><span><b>Fixtures &amp; Results</b><small>Who plays where and when</small></span><span class="qarrow">›</span></button><button class="public-quick" data-public-tab="tables"><span class="qicon">▤</span><span><b>${c.settings.tournamentType==='league'?'League Table':'Group Tables'}</b><small>Current standings</small></span><span class="qarrow">›</span></button>${c.settings.tournamentType==='league'?'':`<button class="public-quick" data-public-tab="knockout"><span class="qicon">🏆</span><span><b>Finals</b><small>Knockout scores and draw</small></span><span class="qarrow">›</span></button>`}</div><div class="public-smart-stats"><div class="public-smart-stat"><b>${c.teams.length}</b><span>Teams</span></div><div class="public-smart-stat"><b>${groups}</b><span>Groups</span></div><div class="public-smart-stat"><b>${c.settings.rinks||0}</b><span>Rinks</span></div><div class="public-smart-stat"><b>${done}/${total}</b><span>Games complete</span></div></div><div class="public-progress-card"><div class="public-progress-head"><b>Tournament Progress</b><span>${pct}%</span></div><div class="public-progress-track"><div class="public-progress-fill" style="width:${pct}%"></div></div></div><div class="public-section-grid"><div class="public-smart-card" id="osb-public-live"><h3>Live Scores</h3>${liveHtml}</div><div class="public-smart-card"><h3>Group Leaders</h3><div class="public-leaders">${leaderHtml}</div></div></div></div>`;
 }
 function wirePublicSmartDashboard(s){
- s.querySelectorAll('[data-public-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.publicTab==='fixtures')setPublicFixtureFilter(comp(),b.dataset.osbLiveOnly==='1'?'live':'all');tab=b.dataset.publicTab;sessionStorage.setItem('bowlsNavFreshV1','1');render()});wirePublicTvHero(comp());
+ s.querySelectorAll('[data-public-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.publicTab==='fixtures')setPublicFixtureFilter(comp(),b.dataset.osbLiveOnly==='1'?'live':'all');tab=b.dataset.publicTab;sessionStorage.setItem('bowlsNavFreshV1','1');render()});
 }
 
 function renderDashboard(s){
