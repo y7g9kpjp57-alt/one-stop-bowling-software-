@@ -942,6 +942,32 @@ body[data-osb-role=admin] #bottomNav button{min-height:53px}
 body.osb-home-open > #standalonePlannerModal:not(.hidden){visibility:visible!important;z-index:1000001!important}
 .osb-home-tile#overviewPlanner .osb-tile-icon{background:#e3f4ee;color:#176b57}
 </style>
+<style>
+/* Build 181: deliberate multi-selection on the saved tournaments list. */
+.osb-batch-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.osb-batch-heading .osb-section-heading{margin:0}
+.osb-batch-heading .btn{min-height:44px}
+.osb-batch-toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px;background:#fff;border:1px solid #cddbea;border-radius:12px;box-shadow:0 2px 8px #18346214;margin-bottom:12px}
+.osb-batch-toolbar[hidden],.osb-batch-review[hidden],.osb-tournament-filters[hidden],#appOverviewBody[hidden],#osbBatchSelect[hidden]{display:none!important}
+.osb-batch-count{font-weight:800;color:#193b61}
+.osb-batch-hint{font-size:13px;color:#53657c;margin:0;flex-basis:100%;line-height:1.4}
+.osb-batch-tile{display:flex;flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:12px;padding:14px;min-height:70px}
+.osb-batch-tile input[type=checkbox]{width:23px;height:23px;flex:0 0 23px;accent-color:#08668e;margin:2px 0}
+.osb-batch-tile .osb-batch-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.osb-batch-tile:has(input:checked){background:#eaf4ff;border:2px solid #08668e;padding:13px}
+.osb-batch-tile:has(input:disabled){opacity:.65;cursor:default}
+.osb-batch-review{background:white;border:1px solid #cddbea;border-radius:14px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
+.osb-batch-review h4{font-size:18px;margin:0 0 10px}
+.osb-batch-review ul{list-style:none;padding:0;margin:12px 0;max-height:240px;overflow:auto;border:1px solid #dde4ee;border-radius:8px}
+.osb-batch-review li{padding:10px;border-bottom:1px solid #dde4ee;font-size:14px;line-height:1.45}
+.osb-batch-review li:last-child{border:0}
+.osb-batch-review li small{display:block;color:#52657c}
+.osb-batch-review input{display:block;width:100%;max-width:300px;min-height:44px;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #a9b7c9;border-radius:8px;margin:8px 0 12px}
+.osb-batch-review .osb-batch-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.osb-batch-warning{background:#fff3e5;color:#8b3618;padding:12px;border:1px solid #f8c797;border-radius:9px;font-size:14px;line-height:1.45}
+.osb-batch-toolbar .btn:disabled,.osb-batch-review .btn:disabled{opacity:.45;cursor:not-allowed}
+
+</style>
 </head>
 <body>
 <header class="top">
@@ -1074,7 +1100,7 @@ function surfaceStartupNotice(){if(startupSoftNotice){appToast(startupSoftNotice
 const SUPABASE_URL='https://oexgvfbgxtcxhnmscuob.supabase.co';
 const SUPABASE_KEY='sb_publishable_Q9GQwbevHNobyIiQ5XC76w_PvJZSJuY';
 const LIVE_STATE_ID='demo';
-const APP_VERSION='2026.12.24.180'; // scorecard print pagination fix; native print sheet handles sharing
+const APP_VERSION='2026.12.24.181'; // scorecard print pagination fix; native print sheet handles sharing
 let cloud=null,cloudReady=false,cloudApplying=false,cloudChannel=null,currentUser=null,currentAppRole='public',currentAccess=null,currentClubs=[],authRequestedRole=null,authMode='signin',remoteRefreshTimer=null,realtimeRenderTimer=null,realtimeFullRefreshTimer=null,notificationRefreshTimer=null,accessNotificationCount=0,remoteSaveBusy=false,remotePushTimer=null,remotePushRequested=false,remoteLastPushAt=0,remoteTournamentId=localStorage.getItem('bowlsRemoteTournamentId')||'',remoteTournamentCode=localStorage.getItem('bowlsRemoteTournamentCode')||'',remoteAccessRole=localStorage.getItem('bowlsRemoteAccessRole')||'',remoteClubId=localStorage.getItem('bowlsRemoteClubId')||'',remoteClubName=localStorage.getItem('bowlsRemoteClubName')||'',remoteRevision=Number(localStorage.getItem('bowlsRemoteRevision')||'0')||0,clubFeatureCache={};
 const APPKEY='bowlsTournamentProOfflineV2';
 const OFFLINE_QUEUE_KEY='bowlsOfflineSyncQueueV1';
@@ -2802,6 +2828,74 @@ function seasonHomeWinner(c){
  const team=(c.teams||[]).find(t=>String(t.id)===String(id));
  return team?.name|| (typeof id==='string'&&!/^t\d+$/.test(id)?id:'');
 }
+ // Batch deletion uses the same access roles and RPC as individual deletion.
+function canDeleteTournamentRow(row){
+ return !!row?.id&&['owner','admin'].includes(row.access_role||'');
+}
+function batchDeleteBlockedReason(id){
+ if(loadOfflineQueue()[id])return 'Unsynced changes on this device. Sync them before deleting.';
+ if(String(remoteTournamentId||'')===String(id)&&(remoteSaveBusy||offlineSyncBusy||remotePushRequested||remotePushTimer||scoreWritesPending||setupDirty))return 'The open tournament has a save or edit in progress. Finish saving before deleting.';
+ return '';
+}
+function clearDeletedTournamentCache(id){
+ clearOfflineState(id);
+ if(String(remoteTournamentId||'')!==String(id))return;
+ stopRemoteRefresh();
+ if(remotePushTimer)clearTimeout(remotePushTimer);
+ remotePushTimer=null;remotePushRequested=false;
+ setRemoteTournament('','','public','','',0);
+ const fresh=defaultComp();
+ db={competitions:[fresh],active:fresh.id};
+ tab='dashboard';setupDirty=false;
+ localStorage.setItem(APPKEY,JSON.stringify(db));lastLocalSerialized=JSON.stringify(db);
+ // Do not leave a link to the deleted tournament in this device's address.
+ try{
+  const url=new URL(location.href);
+  ['code','tid','comp','entry','join','from_tv'].forEach(key=>url.searchParams.delete(key));
+  history.replaceState({},'',url);
+ }catch(e){console.warn('Could not clear deleted tournament URL',e)}
+ updateConnectivityNotice();
+ render();
+}
+async function deleteSelectedTournamentRows(items,account,typed,onProgress=()=>{}){
+ const results=[];
+ if(typed!=='DELETE')return results;
+ for(const item of items){
+  const id=String(item.row?.id||'');
+  let reason='';
+  if(!currentUser||currentUser.id!==account||!cloud)reason='Sign in again before deleting.';
+  else if(!navigator.onLine)reason='Device is offline.';
+  else if(!canDeleteTournamentRow(item.row))reason='No organiser or administrator permission.';
+  else reason=batchDeleteBlockedReason(id);
+  if(reason){results.push({item,status:'not-deleted',message:reason});onProgress(results);continue}
+  let response;
+  try{response=await cloud.rpc('bowls_delete_tournament',{p_id:id})}
+  catch(e){
+   results.push({item,status:'unconfirmed',message:'Connection interrupted. Refresh the list to check whether deletion completed.'});
+   onProgress(results);
+   for(const remaining of items.slice(results.length))results.push({item:remaining,status:'not-deleted',message:'Not attempted after the connection was interrupted.'});
+   onProgress(results);break;
+  }
+  if(!response||response.error){
+   const error=response?.error;
+   // Network errors may occur after the server has processed a request.
+   if(!error?.code||Number(response.status)>=500||/^5\d\d$|^PGRST00[0-3]$/.test(String(error.code))){
+    results.push({item,status:'unconfirmed',message:'Deletion could not be confirmed. Refresh the list before trying again.'});
+    onProgress(results);
+    for(const remaining of items.slice(results.length))results.push({item:remaining,status:'not-deleted',message:'Not attempted after an unconfirmed deletion.'});
+    onProgress(results);break;
+   }
+   results.push({item,status:'not-deleted',message:String(error.message||'The server refused deletion.')});
+  }else{
+   let message='Permanently deleted.';
+   try{clearDeletedTournamentCache(id)}catch(e){console.warn('Deleted online; local cleanup failed',e);message='Deleted online. Reopen the app to refresh this device.'}
+   results.push({item,status:'deleted',message});
+  }
+  onProgress(results);
+ }
+ return results;
+}
+
 function showAppOverview(){
  document.getElementById('appOverviewModal')?.remove();
  const el=document.createElement('div');el.className='osb-standalone-home';el.id='appOverviewModal';document.body.classList.add('osb-home-open');
@@ -2816,7 +2910,9 @@ function showAppOverview(){
  <button class="osb-home-tile" id="overviewRankings" style="display:none"><span class="osb-tile-icon">★</span><strong>SSMBF Rankings</strong><small>View season standings</small></button>
  </div>
  <section class="osb-browse-section" aria-label="Saved tournaments">
- <h3 class="osb-section-heading">Your tournaments <span id="osbOverviewCount" class="muted"></span></h3>
+ <div class="osb-batch-heading"><h3 class="osb-section-heading">Your tournaments <span id="osbOverviewCount" class="muted"></span></h3><button class="btn secondary" id="osbBatchSelect" type="button" hidden>Select tournaments</button></div>
+ <div class="osb-batch-toolbar" id="osbBatchToolbar" hidden><span class="osb-batch-count" id="osbBatchCount" aria-live="polite">0 selected</span><button class="btn danger" id="osbBatchReview" type="button" disabled>Review deletion</button><p class="osb-batch-hint" id="osbBatchHint">Tick the tournaments you want to delete.</p></div>
+ <div class="osb-batch-review" id="osbBatchPanel" hidden></div>
  <div class="osb-tournament-filters"><label for="osbTournamentSearch" class="osb-sr-only">Search tournaments</label><input id="osbTournamentSearch" type="search" placeholder="Search tournaments or code…" autocomplete="off"><div class="osb-filter-tabs" role="group" aria-label="Tournament status"><button type="button" data-osb-filter="all" aria-pressed="true">All</button><button type="button" data-osb-filter="active" aria-pressed="false">Active</button><button type="button" data-osb-filter="upcoming" aria-pressed="false">Upcoming</button><button type="button" data-osb-filter="completed" aria-pressed="false">Completed</button><button type="button" data-osb-filter="archived" aria-pressed="false">Archived</button></div></div>
  <div id="appOverviewBody" aria-live="polite"><p class="muted">Loading saved tournaments…</p></div>
  </section>
@@ -2832,7 +2928,50 @@ function showAppOverview(){
  el.querySelector('#overviewRankings').onclick=()=>{leaveHome();openGlobalSeasonRankings()};
  
  const local=(db?.competitions||[]).map(c=>({c,code:'',local:true}));
- let overviewItems=[], overviewFilter='all';
+ let overviewItems=[], overviewFilter='all', selecting=false, reviewing=false, deleting=false;
+ const selected=new Set();
+ const batchAccount=currentUser?.id;
+ const toggle=el.querySelector('#osbBatchSelect'), toolbar=el.querySelector('#osbBatchToolbar'), panel=el.querySelector('#osbBatchPanel'), filters=el.querySelector('.osb-tournament-filters');
+ const key=x=>String(x.row?.id||'');
+ const allowed=x=>!x.local&&canDeleteTournamentRow(x.row)&&!!currentUser&&currentUser.id===batchAccount;
+ const chosen=()=>Array.from(new Map(overviewItems.filter(x=>selected.has(key(x))&&allowed(x)).map(x=>[key(x),x])).values());
+ const describe=x=>`<b>${esc(competitionDisplayName(x.c)||x.row?.title||'Untitled tournament')}</b><small>Code ${esc(x.code||'—')} · ${esc(tournamentDisplayStatus(x.c,x.row))} · ${x.c?.teams?.length||0} teams${String(remoteTournamentId||'')===key(x)?' · Currently open':''}</small>`;
+ toggle.onclick=()=>{
+  if(deleting)return;
+  if(selecting){selected.clear();selecting=false}else{selecting=true}
+  reviewing=false;panel.hidden=true;paintOverview();
+ };
+ el.querySelector('#osbBatchReview').onclick=()=>{
+  const items=chosen();if(!items.length||deleting)return;
+  reviewing=true;paintOverview();
+  panel.hidden=false;
+  panel.innerHTML=`<h4>Review ${items.length} selected tournament${items.length===1?'':'s'}</h4><p class="osb-batch-warning"><b>Permanent deletion.</b> This removes the selected tournaments, their draws, scores, results and access records. Rankings may also be affected. This cannot be undone. Archive instead if you want to keep results.</p><ul>${items.map(x=>'<li>'+describe(x)+'</li>').join('')}</ul><label for="osbBatchTyped"><b>Type DELETE to confirm</b></label><input id="osbBatchTyped" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE"><div class="osb-batch-actions"><button class="btn secondary" id="osbBatchBack" type="button">Back to selection</button><button class="btn danger" id="osbBatchConfirm" type="button" disabled>Delete ${items.length} permanently</button></div>`;
+  const input=panel.querySelector('#osbBatchTyped'), confirmButton=panel.querySelector('#osbBatchConfirm');
+  input.addEventListener('input',()=>{confirmButton.disabled=input.value!=='DELETE'||deleting});
+  panel.querySelector('#osbBatchBack').onclick=()=>{reviewing=false;panel.hidden=true;paintOverview()};
+  confirmButton.onclick=async()=>{
+   if(input.value!=='DELETE'||deleting)return;
+   deleting=true;
+   // Keep navigation closed until every selected request has a result.
+   const nav=Array.from(el.querySelectorAll('.osb-tile-heading button,.osb-home-tiles button,#osbBatchSelect'));
+   const oldDisabled=nav.map(b=>b.disabled);nav.forEach(b=>b.disabled=true);
+   panel.innerHTML=`<h4>Deleting tournaments</h4><p role="status" id="osbBatchProgress">0 of ${items.length} processed. Please keep the app open.</p>`;
+   const typed='DELETE';
+   const results=await deleteSelectedTournamentRows(items,batchAccount,typed,done=>{
+    panel.querySelector('#osbBatchProgress').textContent=done.length+' of '+items.length+' processed. Please keep the app open.';
+   });
+   const removed=new Set(results.filter(r=>r.status==='deleted').map(r=>key(r.item)));
+   // An uncertain result is not reported as a successful deletion or retried automatically.
+   overviewItems=overviewItems.filter(x=>!removed.has(key(x)));
+   selected.clear();selecting=false;deleting=false;reviewing=true;
+   nav.forEach((b,i)=>b.disabled=oldDisabled[i]);
+   paintOverview();toggle.disabled=true;
+   const count=results.filter(r=>r.status==='deleted').length;
+   panel.innerHTML=`<h4>${count} of ${items.length} permanently deleted</h4><ul>${results.map(r=>'<li>'+describe(r.item)+'<small><b>'+esc(r.status==='deleted'?'Deleted':r.status==='unconfirmed'?'Not confirmed':'Not deleted')+'</b> — '+esc(r.message)+'</small></li>').join('')}</ul>${count<items.length?'<p class="osb-batch-warning">Check the remaining tournaments before trying again.</p>':''}<div class="osb-batch-actions"><button class="btn primary" id="osbBatchDone" type="button">Refresh tournament list</button></div>`;
+   panel.querySelector('#osbBatchDone').onclick=()=>showAppOverview();panel.scrollIntoView({block:'start'});
+  };
+  panel.scrollIntoView({block:'start'});
+ };
  const paintOverview=()=>{
   if(!el.isConnected)return;
   const query=el.querySelector('#osbTournamentSearch').value.trim().toLowerCase();
@@ -2842,11 +2981,35 @@ function showAppOverview(){
   });
   el.querySelector('#osbOverviewCount').textContent='('+overviewItems.length+')';
   const body=el.querySelector('#appOverviewBody');
+  toggle.hidden=!overviewItems.some(allowed)&&!selecting;
+  toggle.textContent=selecting?'Cancel selection':'Select tournaments';
+  toggle.disabled=deleting||reviewing;
+  toolbar.hidden=!selecting||reviewing;
+  filters.hidden=reviewing;body.hidden=reviewing;
+  const total=chosen().length,shown=visible.filter(x=>selected.has(key(x))&&allowed(x)).length;
+  el.querySelector('#osbBatchCount').textContent=total+' selected';
+  el.querySelector('#osbBatchHint').textContent=total>shown?(total-shown)+' selected outside the current filter. All selected tournaments will be reviewed.':'Tick only the tournaments you want to permanently delete.';
+  el.querySelector('#osbBatchReview').disabled=!total||deleting;
+  if(reviewing)return;
   const group=(title,arr)=>arr.length? `<h4 class="osb-list-heading">${title} <span>${arr.length}</span></h4><div class="osb-tournament-grid">${arr.map(x=>{
    const {winner,status}=x;
+   if(selecting){
+    const permitted=allowed(x),id=key(x);
+    return `<label class="osb-tournament-tile osb-batch-tile"><input type="checkbox" ${permitted?'data-osb-select-id="'+esc(id)+'"':'disabled'} ${permitted&&selected.has(id)?'checked':''}><span class="osb-batch-info"><span class="osb-tournament-row"><span class="osb-tournament-title">${esc(competitionDisplayName(x.c)||'Untitled tournament')}</span><span class="osb-status ${tournamentStatusClass(status)}">${status}</span></span><span class="osb-tournament-meta">${x.code?'Code '+esc(x.code)+' · ':''}${x.c?.teams?.length||0} teams${permitted?'':' · Not available for deletion'}</span></span></label>`;
+   }
    return `<button class="osb-tournament-tile" data-overview-open="${esc(x.code||'')}" data-overview-local="${esc(x.c?.id||'')}"><span class="osb-tournament-row"><span class="osb-tournament-title">${esc(competitionDisplayName(x.c)||'Untitled tournament')}</span><span class="osb-status ${tournamentStatusClass(status)}">${status}</span></span><span class="osb-tournament-meta">${x.code?'Code '+esc(x.code)+' · ':''}${x.c?.teams?.length||0} teams${x.c?.settings?.eventDate?' · '+esc(x.c.settings.eventDate.split('-').reverse().join('/')):''}${winner?' · Winner: '+esc(winner):''}</span><span class="osb-open-hint" aria-hidden="true">›</span></button>`
   }).join('')}</div>`:'';
   body.innerHTML=visible.length?OSB_STATUS_ORDER.map(status=>group(status==='Active'?'Active tournaments':status==='Upcoming'?'Upcoming tournaments':status==='Completed'?'Completed tournaments':'Archived tournaments',visible.filter(x=>x.status===status))).join(''):'<p class="osb-empty">No matching tournaments.</p>';
+  body.querySelectorAll('[data-osb-select-id]').forEach(b=>b.onchange=()=>{
+   if(!selecting||reviewing||deleting)return;
+   const id=b.dataset.osbSelectId;if(!overviewItems.some(x=>key(x)===id&&allowed(x)))return;
+   if(b.checked)selected.add(id);else selected.delete(id);
+   // Keep the ticked card in place rather than rerendering the list.
+   const count=chosen().length,shown=visible.filter(x=>selected.has(key(x))&&allowed(x)).length;
+   el.querySelector('#osbBatchCount').textContent=count+' selected';
+   el.querySelector('#osbBatchHint').textContent=count>shown?(count-shown)+' selected outside the current filter. All selected tournaments will be reviewed.':'Tick only the tournaments you want to permanently delete.';
+   el.querySelector('#osbBatchReview').disabled=!count;
+  });
   body.querySelectorAll('[data-overview-open]').forEach(b=>b.onclick=()=>{leaveHome();if(b.dataset.overviewOpen)openTournamentByCode(b.dataset.overviewOpen);else{db.active=b.dataset.overviewLocal;saveDB();tab='dashboard';sessionStorage.setItem('bowlsNavFreshV1','1');render()}});
  };
  const draw=items=>{
