@@ -1100,7 +1100,7 @@ function surfaceStartupNotice(){if(startupSoftNotice){appToast(startupSoftNotice
 const SUPABASE_URL='https://oexgvfbgxtcxhnmscuob.supabase.co';
 const SUPABASE_KEY='sb_publishable_Q9GQwbevHNobyIiQ5XC76w_PvJZSJuY';
 const LIVE_STATE_ID='demo';
-const APP_VERSION='2026.12.24.181'; // scorecard print pagination fix; native print sheet handles sharing
+const APP_VERSION='2026.12.24.182'; // scorecard print pagination fix; native print sheet handles sharing
 let cloud=null,cloudReady=false,cloudApplying=false,cloudChannel=null,currentUser=null,currentAppRole='public',currentAccess=null,currentClubs=[],authRequestedRole=null,authMode='signin',remoteRefreshTimer=null,realtimeRenderTimer=null,realtimeFullRefreshTimer=null,notificationRefreshTimer=null,accessNotificationCount=0,remoteSaveBusy=false,remotePushTimer=null,remotePushRequested=false,remoteLastPushAt=0,remoteTournamentId=localStorage.getItem('bowlsRemoteTournamentId')||'',remoteTournamentCode=localStorage.getItem('bowlsRemoteTournamentCode')||'',remoteAccessRole=localStorage.getItem('bowlsRemoteAccessRole')||'',remoteClubId=localStorage.getItem('bowlsRemoteClubId')||'',remoteClubName=localStorage.getItem('bowlsRemoteClubName')||'',remoteRevision=Number(localStorage.getItem('bowlsRemoteRevision')||'0')||0,clubFeatureCache={};
 const APPKEY='bowlsTournamentProOfflineV2';
 const OFFLINE_QUEUE_KEY='bowlsOfflineSyncQueueV1';
@@ -5299,18 +5299,20 @@ function prepareScorecardPrint(){
   .sheet{width:${sheetW}mm;height:${sheetH}mm;max-height:${sheetH}mm;padding:${pad}mm;display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:${gap}mm;overflow:hidden;break-after:auto;page-break-after:auto}
   .sheet + .sheet{break-before:page;page-break-before:always}.sheet:last-of-type{break-after:auto!important;page-break-after:auto!important}
     .scorecard{width:100%;height:100%;min-height:0;overflow:hidden;background:#fff;display:flex;flex-direction:column;border:1.5px solid #111;padding:2.2mm;break-inside:avoid;page-break-inside:avoid;color:#111}
-  .scorecard-title{text-align:center;font-size:10px;font-weight:800;border:1.5px solid #111;padding:1.2mm;margin-bottom:1.2mm;text-transform:uppercase}
-  .scorecard-info{display:grid;grid-template-columns:1fr 1fr;gap:.8mm 3mm;font-size:8.5px;font-weight:600;margin-bottom:1mm;line-height:1.15}
-  .scorecard-info div{border-bottom:1px dotted #333;min-height:3.4mm}
-  .scorecard-vs{text-align:center;font-size:11px;font-weight:800;border-bottom:1.5px solid #111;padding:1mm 0;margin-bottom:.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .scorecard-title{text-align:center;font-size:12px;font-weight:800;line-height:1.1;border:1.5px solid #111;padding:.8mm;margin-bottom:.8mm;text-transform:uppercase}
+  .scorecard-info{display:grid;grid-template-columns:1fr 1fr;gap:.5mm 2.6mm;font-size:9.5px;font-weight:700;margin-bottom:.7mm;line-height:1.12;color:#111}
+  .scorecard-info div{border-bottom:1px dotted #333;min-height:3.4mm;min-width:0;overflow-wrap:anywhere}
+  .scorecard-info b{font-weight:800}.scorecard-info div:nth-child(4),.scorecard-info div:nth-child(5){font-size:10px;font-weight:800}
+  .scorecard-vs{text-align:center;font-size:12px;font-weight:800;line-height:1.12;border-bottom:1.5px solid #111;padding:.6mm 0;margin-bottom:.4mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .scorecard-vs span{padding:1px 3px!important}
   .player-lines{display:grid;grid-template-columns:1fr 13mm 1fr;border-left:1px solid #111;border-right:1px solid #111}
-  .player-lines>div{min-height:3.5mm;border-bottom:1px solid #777;padding:.5mm 1mm;font-size:8.5px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .player-lines .pos{text-align:center;font-weight:700;border-left:1px solid #111;border-right:1px solid #111}
+  .player-lines>div{min-height:3.5mm;min-width:0;border-bottom:1px solid #555;padding:.25mm .8mm;font-size:10px;font-weight:700;line-height:1.12;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .player-lines .pos{text-align:center;font-size:9px;font-weight:800;border-left:1px solid #111;border-right:1px solid #111}
   .score-table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1}
-  .score-table th,.score-table td{border:1px solid #111;padding:0;text-align:center;font-size:8px;height:${ends<=10?'6.5':ends<=12?'5.8':ends<=18?'4.0':'3.3'}mm}
-  .score-table th{height:4mm;font-size:7.5px;font-weight:800;background:#fff}.score-table .endnum{width:12%;font-weight:700}.score-table .shot,.score-table .running{width:22%}
-  .scorecard-total{display:grid;grid-template-columns:1fr 1fr;gap:3mm;font-size:9px;font-weight:800;margin-top:.8mm}.scorecard-total div{border-bottom:1.5px solid #111;padding:.7mm}
-  .scorecard-foot{font-size:6.5px;text-align:center;margin-top:.8mm}
+  .score-table th,.score-table td{border:1px solid #111;padding:0;text-align:center;font-size:9px;font-weight:700;line-height:1.05;height:${ends<=10?'6.5':ends<=12?'5.8':ends<=18?'4.0':'3.3'}mm}
+  .score-table th{height:4mm;font-size:8.5px;font-weight:800;background:#fff}.score-table .endnum{width:12%;font-size:9.5px;font-weight:800}.score-table .shot,.score-table .running{width:22%}
+  .scorecard-total{display:grid;grid-template-columns:1fr 1fr;gap:3mm;font-size:10px;font-weight:800;line-height:1.12;margin-top:.6mm}.scorecard-total div{border-bottom:1.5px solid #111;padding:.4mm}
+  .scorecard-foot{font-size:7px;font-weight:600;line-height:1.1;text-align:center;margin-top:.6mm}
   .print-toolbar{display:flex;position:sticky;top:0;z-index:9999;gap:8px;align-items:center;justify-content:center;padding:10px;background:#073b59;color:#fff;font-family:Arial,sans-serif;flex-wrap:wrap}
   .print-toolbar button{appearance:none;border:0;border-radius:10px;padding:11px 16px;font-size:16px;font-weight:800;cursor:pointer}
   .print-toolbar .back{background:#fff;color:#073b59}.print-toolbar .print{background:#0b79b2;color:#fff;border:1px solid #fff}
@@ -5327,6 +5329,17 @@ function prepareScorecardPrint(){
  @media print{body.sc-printing>*:not(#scorecardPrintPreview){display:none!important}html,body.sc-printing{overflow:visible!important;height:auto!important;margin:0!important;padding:0!important}#scorecardPrintPreview{position:static!important;overflow:visible!important;padding:0!important}.sc-preview-wrap{width:auto!important;height:auto!important;margin:0!important;overflow:visible!important;break-after:page;page-break-after:always}.sc-preview-wrap:last-child{break-after:auto;page-break-after:auto}.sc-preview-wrap .sheet{transform:none!important;margin:0!important;break-before:auto!important;page-break-before:auto!important}}
  </style><div class="print-toolbar"><button type="button" class="back">← Back to App</button><button type="button" class="print">Print / Save PDF</button><button type="button" class="share">Share PDF instructions</button><span class="paper-note">${note}</span></div>${pages.map(pg=>'<div class="sc-preview-wrap"><section class="sheet">'+pg.join('')+'</section></div>').join('')}`;
  document.getElementById('scorecardPrintPreview')?.remove();document.body.appendChild(overlay);document.body.classList.add('sc-printing');
+ const fitPrintedNames=(selector,minimum)=>{
+  for(const item of overlay.querySelectorAll(selector)){
+   let size=parseFloat(getComputedStyle(item).fontSize);
+   if(!Number.isFinite(size)||item.clientWidth<=0)continue;
+   while(item.scrollWidth>item.clientWidth+1&&size>minimum){
+    size=Math.max(minimum,size-.5);item.style.fontSize=size+'px';
+   }
+  }
+ };
+ fitPrintedNames('.scorecard-vs',11);
+ fitPrintedNames('.player-lines>div:not(.pos)',8.5);
  const fit=()=>{for(const wrap of overlay.querySelectorAll('.sc-preview-wrap')){const sheet=wrap.firstElementChild;const scale=Math.min(1,(overlay.clientWidth-20)/sheet.offsetWidth);wrap.style.setProperty('--sc-scale',scale);wrap.style.width=sheet.offsetWidth*scale+'px';wrap.style.height=sheet.offsetHeight*scale+'px'}};
  const close=()=>{overlay.remove();document.body.classList.remove('sc-printing');window.removeEventListener('resize',fit)};
  overlay.querySelector('.back').onclick=close;overlay.querySelector('.print').onclick=printFromUserTap;overlay.querySelector('.share').onclick=()=>bowlingPdfExport([...overlay.querySelectorAll('.sheet')],'Scorecards',isA3?841.89:595.28,isA3?1190.55:841.89);overlay.querySelector('.share').textContent='Create / Share PDF';window.addEventListener('resize',fit);fit();
