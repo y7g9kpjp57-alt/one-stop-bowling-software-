@@ -938,6 +938,10 @@ body[data-osb-role=admin] #bottomNav button{min-height:53px}
 #standalonePlannerModal .sp-q-error{display:block;color:#9a3412;font-size:13px;font-weight:650;margin-top:5px}
 #standalonePlannerModal #spPlannerResults{scroll-margin-top:100px}
 </style>
+<style>
+body.osb-home-open > #standalonePlannerModal:not(.hidden){visibility:visible!important;z-index:1000001!important}
+.osb-home-tile#overviewPlanner .osb-tile-icon{background:#e3f4ee;color:#176b57}
+</style>
 </head>
 <body>
 <header class="top">
@@ -949,7 +953,6 @@ body[data-osb-role=admin] #bottomNav button{min-height:53px}
   <div class="notice" id="syncNotice">Offline mode: tournaments and scores are saved on this device. Use Backup regularly to save a copy you can restore on another device.</div>
   <div class="toolbar">
     <select id="competitionSelect" class="grow"></select>
-    <button class="btn secondary" type="button" id="openStandalonePlanner">🧮 Tournament Calculator</button>
     <button class="btn primary" id="newTournamentBtn">+ New Tournament</button>
     <button class="btn secondary" id="myTournamentsBtn">My Tournaments</button>
     <!-- Legacy action hooks retained for compatibility; visible copies now live in Admin Centre. -->
@@ -1071,7 +1074,7 @@ function surfaceStartupNotice(){if(startupSoftNotice){appToast(startupSoftNotice
 const SUPABASE_URL='https://oexgvfbgxtcxhnmscuob.supabase.co';
 const SUPABASE_KEY='sb_publishable_Q9GQwbevHNobyIiQ5XC76w_PvJZSJuY';
 const LIVE_STATE_ID='demo';
-const APP_VERSION='2026.12.24.179'; // scorecard print pagination fix; native print sheet handles sharing
+const APP_VERSION='2026.12.24.180'; // scorecard print pagination fix; native print sheet handles sharing
 let cloud=null,cloudReady=false,cloudApplying=false,cloudChannel=null,currentUser=null,currentAppRole='public',currentAccess=null,currentClubs=[],authRequestedRole=null,authMode='signin',remoteRefreshTimer=null,realtimeRenderTimer=null,realtimeFullRefreshTimer=null,notificationRefreshTimer=null,accessNotificationCount=0,remoteSaveBusy=false,remotePushTimer=null,remotePushRequested=false,remoteLastPushAt=0,remoteTournamentId=localStorage.getItem('bowlsRemoteTournamentId')||'',remoteTournamentCode=localStorage.getItem('bowlsRemoteTournamentCode')||'',remoteAccessRole=localStorage.getItem('bowlsRemoteAccessRole')||'',remoteClubId=localStorage.getItem('bowlsRemoteClubId')||'',remoteClubName=localStorage.getItem('bowlsRemoteClubName')||'',remoteRevision=Number(localStorage.getItem('bowlsRemoteRevision')||'0')||0,clubFeatureCache={};
 const APPKEY='bowlsTournamentProOfflineV2';
 const OFFLINE_QUEUE_KEY='bowlsOfflineSyncQueueV1';
@@ -2808,6 +2811,7 @@ function showAppOverview(){
  <button class="osb-home-tile" id="overviewNew"><span class="osb-tile-icon">＋</span><strong>New Tournament</strong><small>Create and set up an event</small></button>
  <button class="osb-home-tile" id="overviewBrowse"><span class="osb-tile-icon">▦</span><strong>Open Tournament</strong><small>Choose from saved tournaments</small></button>
  <button class="osb-home-tile" id="overviewJoin"><span class="osb-tile-icon">⌕</span><strong>Join by Code</strong><small>Open an online tournament</small></button>
+ <button class="osb-home-tile" id="overviewPlanner" type="button" data-open-planner><span class="osb-tile-icon" aria-hidden="true">▦</span><strong>Tournament Calculator</strong><small>Compare group sizes, qualifiers and timings</small></button>
  
  <button class="osb-home-tile" id="overviewRankings" style="display:none"><span class="osb-tile-icon">★</span><strong>SSMBF Rankings</strong><small>View season standings</small></button>
  </div>
@@ -4469,12 +4473,31 @@ function initStandalonePlanner(){
   if(autoChoose&&followingRecommendation){const best=options.find(x=>!x.alternative);if(best)applyChoice(best)}
   calculateCurrent();showRecommendations()
  }
- el('openStandalonePlanner').addEventListener('click',()=>{
+ // The entry points are rendered dynamically by the landing page and Admin Centre.
+ // Delegation keeps both buttons working after navigation without duplicate handlers.
+ let returnTrigger=null,homeBehindPlanner=null;
+ function openPlanner(trigger){
+  returnTrigger=trigger;
+  homeBehindPlanner=document.getElementById('appOverviewModal');
   modal.classList.remove('hidden');modal.querySelector('.sp-box').scrollTop=0;
-  if(!initialised){initialised=true;applyGameTimes();even();refresh(true)}else refresh()
+  if(homeBehindPlanner)homeBehindPlanner.inert=true;
+  if(!initialised){initialised=true;applyGameTimes();even();refresh(true)}else refresh();
+  el('standalonePlannerClose').focus({preventScroll:true})
+ }
+ function closePlanner(){
+  modal.classList.add('hidden');
+  if(homeBehindPlanner)homeBehindPlanner.inert=false;
+  homeBehindPlanner=null;
+  if(returnTrigger?.isConnected)returnTrigger.focus({preventScroll:true});
+  returnTrigger=null
+ }
+ document.addEventListener('click',e=>{
+  const trigger=e.target.closest?.('[data-open-planner]');
+  if(trigger&&!trigger.disabled)openPlanner(trigger)
  });
- el('standalonePlannerClose').addEventListener('click',()=>modal.classList.add('hidden'));
- modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.add('hidden')});
+ el('standalonePlannerClose').addEventListener('click',closePlanner);
+ modal.addEventListener('click',e=>{if(e.target===modal)closePlanner()});
+ modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePlanner()}});
  el('spSuggested').addEventListener('click',()=>{applyGameTimes();refresh()});
  el('spEven').addEventListener('click',()=>{followingRecommendation=false;even();refresh()});
  el('spCompare').addEventListener('click',()=>refresh());
@@ -6276,7 +6299,7 @@ function renderAdmin(s){
  let clubOwnerCard=currentAppRole==='owner'?`<div class="card"><h2>Club Management</h2><p class="muted">Create a club and grant Club Admin access. Club Admins can create and manage their own club tournaments. You keep owner access to every club and tournament.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="newClubName" placeholder="Club name" style="max-width:320px"><button class="btn primary" id="createClubBtn">Create Club</button></div><div id="clubAdminList" style="margin-top:14px"><p class="muted">Loading clubs…</p></div></div>`:'';
  let globalAccounts=globalAdmin?`<div class="card"><h2>Feedback & Issues</h2><p class="muted">Reports and suggestions submitted from the app. Review them here and update the status as work progresses.</p><div id="feedbackInbox"><p class="muted">Loading feedback…</p></div></div><div class="card"><h2>Accounts & Permissions</h2><p class="muted">Global software roles. Club Admin rights are managed separately above.</p><div id="userAdminList"><p class="muted">Loading accounts…</p></div></div><div class="card"><h2>Audit Trail</h2><p class="muted">Recent score changes, including who changed them and when.</p><div id="auditList"><p class="muted">Loading audit history…</p></div></div>`:'';
  let adminHub=`<div class="card osb-admin-main"><h2>Admin Centre</h2><div class="admin-hub-grid">
- <div class="admin-hub-card"><h3>🏆 Tournament Management</h3><div class="admin-hub-actions"><button class="btn primary" data-admin-tab="builder">Setup</button><button class="btn secondary" data-admin-tab="draw">Draw</button><button class="btn secondary" data-admin-tab="schedule">Schedule</button><button class="btn secondary" data-admin-tab="scorecards">Scorecards</button></div></div>
+ <div class="admin-hub-card"><h3>🏆 Tournament Management</h3><div class="admin-hub-actions"><button class="btn primary" data-admin-tab="builder">Setup</button><button class="btn secondary" data-admin-tab="draw">Draw</button><button class="btn secondary" data-admin-tab="schedule">Schedule</button><button class="btn secondary" data-admin-tab="scorecards">Scorecards</button><button type="button" class="btn secondary" id="adminPlanner" data-open-planner>Tournament Calculator</button></div></div>
  <div class="admin-hub-card"><h3>🔗 Share & Access</h3><div class="admin-hub-actions"><button class="btn primary" id="adminShareTournament">Share Tournament</button><button class="btn secondary" id="adminAccess">Invite / Access</button><button class="btn secondary" id="adminOpenCode">Open Code</button></div></div>
  <div class="admin-hub-card"><h3>💾 Data & Recovery</h3><div class="admin-hub-actions"><button class="btn primary" id="adminBackup">Backup</button><button class="btn secondary" id="adminRestore">Restore</button><button class="btn secondary" id="adminRecovery">Download Recovery Copy</button></div></div>
  <div class="admin-hub-card"><h3>❓ Help & Settings</h3><div class="admin-hub-actions"><button class="btn primary" id="adminHelp">Help / User Guide</button><button class="btn secondary" id="adminFeedback">Feedback / Report Issue</button><button class="btn secondary" id="adminSimpleMode">Simple Mode</button><button class="btn secondary" id="adminLargeText">Larger Text</button></div></div>
